@@ -13,7 +13,7 @@ import {
   updateJob,
 } from './lib/jobs.mjs';
 import { ensureDir, jobsDir, logsDir } from './lib/paths.mjs';
-import { extractChatId, summariseEvents } from './lib/parse.mjs';
+import { extractChatId, summariseEvents, walkToolUses } from './lib/parse.mjs';
 
 const BOOLEAN_FLAGS = [
   'background',
@@ -107,18 +107,10 @@ async function foreground(flags, prompt, jobId, root) {
     timeoutSec: flags.timeout,
     logPath,
     onEvent: (ev) => {
-      const type = ev.type;
-      if (type === 'tool_use' || type === 'tool_call' || type === 'tool') {
+      for (const tu of walkToolUses(ev)) {
         toolCalls += 1;
-        if (toolCalls <= 20) {
-          const name =
-            (typeof ev.name === 'string' && ev.name) ||
-            (typeof ev.tool_name === 'string' && ev.tool_name) ||
-            'tool';
-          process.stdout.write(`• ${String(name)}\n`);
-        } else if (toolCalls === 21) {
-          process.stdout.write('• … (further tool calls omitted)\n');
-        }
+        if (toolCalls <= 20) process.stdout.write(`• ${tu.name}\n`);
+        else if (toolCalls === 21) process.stdout.write('• … (further tool calls omitted)\n');
       }
     },
   });

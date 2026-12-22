@@ -35,10 +35,6 @@ export const BROWSER_HAPPY_FIXTURE = new URL(
   './fixtures/cursor-events/browser-happy.ndjson',
   import.meta.url,
 ).pathname;
-export const BROWSER_HAPPY_NESTED_FIXTURE = new URL(
-  './fixtures/cursor-events/browser-happy-nested.ndjson',
-  import.meta.url,
-).pathname;
 export const BROWSER_FALLBACK_FIXTURE = new URL(
   './fixtures/cursor-events/browser-fallback.ndjson',
   import.meta.url,

@@ -1,7 +1,17 @@
 // Stream-json parser for cursor-agent output.
 // Tolerates schema drift: returns the event object verbatim (passthrough).
-// Cursor typically emits `tool_use` blocks nested inside `assistant.message.content[]`
-// (Anthropic Messages API shape); we walk recursively to find them wherever they live.
+//
+// cursor-agent reports each tool call as a pair of top-level events:
+//
+//   {"type":"tool_call","subtype":"started","call_id":"…",
+//    "tool_call":{"editToolCall":{"args":{"path":"…"}}}}
+//   {"type":"tool_call","subtype":"completed","call_id":"…",
+//    "tool_call":{"editToolCall":{"args":{…},"result":{"success":{…}}}}}
+//
+// The key under `tool_call` names the tool (`readToolCall`, `shellToolCall`,
+// `mcpToolCall`, …). Anthropic-style `{type:'tool_use', name, input}` blocks,
+// which older builds and other back ends emit, are still recognised wherever
+// they sit in the tree.
 
 /**
  * @typedef {Object<string, unknown>} CursorEvent
@@ -57,6 +67,7 @@ export function extractChatId(events) {
 const WRITE_TOOL_HINTS = [
   'write',
   'edit',
+  'delete',
   'str_replace',
   'create_file',
   'patch',
@@ -68,6 +79,63 @@ function looksLikeFileWrite(name) {
   if (typeof name !== 'string') return false;
   const lower = name.toLowerCase();
   return WRITE_TOOL_HINTS.some((h) => lower.includes(h));
+}
+
+/**
+ * @typedef {Object} ToolCallInfo
+ * @property {string} name      `edit`, `shell`, `mcp_<server>_<tool>`, …
+ * @property {unknown} input    The tool's own arguments.
+ * @property {string=} callId
+ * @property {'started'|'completed'|undefined} phase
+ * @property {boolean|undefined} ok   Set on `completed`: did the call succeed?
+ */
+
+/**
+ * Decode one cursor-agent `tool_call` event. Returns null for anything else.
+ *
+ * @param {unknown} ev
+ * @returns {ToolCallInfo|null}
+ */
+export function toolCallInfo(ev) {
+  if (ev == null || typeof ev !== 'object' || Array.isArray(ev)) return null;
+  const obj = /** @type {Record<string, unknown>} */ (ev);
+  if (obj.type !== 'tool_call') return null;
+  const wrapper = obj.tool_call;
+  if (wrapper == null || typeof wrapper !== 'object' || Array.isArray(wrapper)) return null;
+  const kind = Object.keys(wrapper)[0];
+  if (!kind) return null;
+  const body = /** @type {Record<string, unknown>} */ (wrapper)[kind];
+  const inner = body != null && typeof body === 'object' ? body : {};
+  const args = /** @type {Record<string, unknown>} */ (inner).args;
+  const result = /** @type {Record<string, unknown>} */ (inner).result;
+  let name = kind.replace(/ToolCall$/, '');
+  let input = args;
+  if (kind === 'mcpToolCall' && args != null && typeof args === 'object') {
+    const mcp = /** @type {Record<string, unknown>} */ (args);
+    const server = typeof mcp.providerIdentifier === 'string' ? mcp.providerIdentifier : '';
+    const tool =
+      (typeof mcp.toolName === 'string' && mcp.toolName) ||
+      (typeof mcp.name === 'string' && mcp.name) ||
+      'tool';
+    name = server ? `mcp_${server}_${tool}` : `mcp_${tool}`;
+    input = mcp.args;
+  }
+  const phase = obj.subtype === 'started' || obj.subtype === 'completed' ? obj.subtype : undefined;
+  // `result` is keyed by outcome: `success`, or `error` / `failure` /
+  // `fileNotFound` / …. An unrecognised key leaves the outcome unknown.
+  let ok;
+  if (result != null && typeof result === 'object') {
+    if ('success' in result) ok = true;
+    else if (Object.keys(result).some((k) => /error|fail|notfound|reject|denied|abort/i.test(k)))
+      ok = false;
+  }
+  return {
+    name,
+    input,
+    ...(typeof obj.call_id === 'string' ? { callId: obj.call_id } : {}),
+    phase,
+    ok,
+  };
 }
 
 function pickString(obj, keys) {
@@ -115,7 +183,10 @@ export function pickText(value) {
 }
 
 /**
- * Yield every `{type: 'tool_use', name: …}` object anywhere in the tree.
+ * Yield every tool call in the tree, once per call: a cursor-agent
+ * `tool_call` event when it starts (its `completed` twin is skipped, and its
+ * arguments and result are never searched — a file the agent read may itself
+ * hold event-shaped JSON), and any `{type: 'tool_use', name: …}` block.
  *
  * @param {unknown} node
  * @returns {Iterable<{name: string, input: unknown}>}
@@ -124,6 +195,11 @@ export function* walkToolUses(node) {
   if (node == null || typeof node !== 'object') return;
   if (Array.isArray(node)) {
     for (const item of node) yield* walkToolUses(item);
+    return;
+  }
+  const info = toolCallInfo(node);
+  if (info) {
+    if (info.phase !== 'completed') yield { name: info.name, input: info.input };
     return;
   }
   const obj = /** @type {Record<string, unknown>} */ (node);
@@ -136,6 +212,16 @@ export function* walkToolUses(node) {
     };
   }
   for (const v of Object.values(obj)) yield* walkToolUses(v);
+}
+
+const PATH_KEYS = ['path', 'file_path', 'filename', 'file', 'target', 'target_file'];
+
+function relativeTo(cwd, path) {
+  if (!cwd) return path;
+  const prefix = cwd.endsWith('/') || cwd.endsWith('\\') ? cwd : `${cwd}/`;
+  if (path.startsWith(prefix)) return path.slice(prefix.length);
+  const winPrefix = `${cwd}\\`;
+  return path.startsWith(winPrefix) ? path.slice(winPrefix.length) : path;
 }
 
 /**
@@ -156,18 +242,28 @@ export function summariseEvents(events) {
   let success = true;
   let exitReason = 'completed';
 
+  // Session cwd from the `system/init` event — paths are reported absolute.
+  let cwd;
+  // Writes keyed by call id, so a `completed` event can retract a failed one.
+  /** @type {Map<string, string>} */
+  const pending = new Map();
+
   for (const ev of events) {
-    for (const tu of walkToolUses(ev)) {
-      if (!looksLikeFileWrite(tu.name)) continue;
-      const path = pickString(tu.input, [
-        'path',
-        'file_path',
-        'filename',
-        'file',
-        'target',
-        'target_file',
-      ]);
-      if (path) files.add(path);
+    if (ev.type === 'system' && typeof ev.cwd === 'string' && ev.cwd) cwd = ev.cwd;
+    const call = toolCallInfo(ev);
+    if (call) {
+      if (looksLikeFileWrite(call.name)) {
+        const path = pickString(call.input, PATH_KEYS);
+        const key = call.callId ?? `${call.name}:${path ?? ''}`;
+        if (call.phase === 'completed' && call.ok === false) pending.delete(key);
+        else if (path) pending.set(key, path);
+      }
+    } else {
+      for (const tu of walkToolUses(ev)) {
+        if (!looksLikeFileWrite(tu.name)) continue;
+        const path = pickString(tu.input, PATH_KEYS);
+        if (path) files.add(path);
+      }
     }
     const type = ev.type;
     if (type === 'result') {
@@ -201,10 +297,12 @@ export function summariseEvents(events) {
     }
   }
 
+  for (const path of pending.values()) files.add(path);
+
   const summary = finalText ?? '(no final message captured)';
   return {
     summary: summary.slice(0, 4000),
-    filesTouched: [...files],
+    filesTouched: [...new Set([...files].map((f) => relativeTo(cwd, f)))],
     exitReason,
     success,
   };

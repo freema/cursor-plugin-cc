@@ -1,5 +1,6 @@
-{"type":"system","subtype":"init","session_id":"chat_fail_999"}
-{"type":"assistant","message":{"text":"Attempting the task."}}
-{"type":"tool_use","name":"write","input":{"path":"src/bar.ts","content":"broken"}}
-{"type":"tool_result","tool_use_id":"1","is_error":true,"content":"permission denied"}
-{"type":"result","subtype":"error","chat_id":"chat_fail_999","is_error":true,"result":"Aborted due to error."}
+{"type":"system","subtype":"init","apiKeySource":"login","cwd":"/tmp/repo","session_id":"chat_fail_999","model":"Composer","permissionMode":"default"}
+{"type":"user","message":{"role":"user","content":[{"type":"text","text":"Write bar."}]},"session_id":"chat_fail_999"}
+{"type":"assistant","message":{"role":"assistant","content":[{"type":"text","text":"Attempting the task."}]},"session_id":"chat_fail_999","model_call_id":"mc_9","timestamp_ms":1767000001781}
+{"type":"tool_call","call_id":"call_10","model_call_id":"mc_10","session_id":"chat_fail_999","subtype":"started","tool_call":{"editToolCall":{"args":{"path":"/tmp/repo/src/bar.ts","streamContent":"x"}}},"timestamp_ms":1767000001918}
+{"type":"tool_call","call_id":"call_10","model_call_id":"mc_10","session_id":"chat_fail_999","subtype":"completed","tool_call":{"editToolCall":{"args":{"path":"/tmp/repo/src/bar.ts","streamContent":"x"},"result":{"error":{"path":"/tmp/repo/src/bar.ts","error":"permission denied","modelVisibleError":"permission denied"}}}},"timestamp_ms":1767000002055}
+{"type":"result","subtype":"error","duration_ms":4200,"duration_api_ms":3900,"is_error":true,"result":"Aborted due to error.","session_id":"chat_fail_999","request_id":"req_11","usage":{"inputTokens":1200,"outputTokens":300,"cacheReadTokens":0,"cacheWriteTokens":0}}

@@ -1,7 +1,15 @@
-{"type":"system","subtype":"init","session_id":"chat_abc123","cwd":"/tmp/repo"}
-{"type":"assistant","message":{"text":"Starting work on the requested task."}}
-{"type":"tool_use","name":"write","input":{"path":"src/foo.ts","content":"export const foo = 42;\n"}}
-{"type":"tool_result","tool_use_id":"1","is_error":false,"content":"file written"}
-{"type":"tool_use","name":"edit","input":{"file_path":"README.md","old":"TODO","new":"done"}}
-{"type":"tool_result","tool_use_id":"2","is_error":false,"content":"ok"}
-{"type":"result","subtype":"success","chat_id":"chat_abc123","result":"Added src/foo.ts and updated README.md."}
+{"type":"system","subtype":"init","apiKeySource":"login","cwd":"/tmp/repo","session_id":"chat_abc123","model":"Composer","permissionMode":"default"}
+{"type":"user","message":{"role":"user","content":[{"type":"text","text":"Add foo and update the README."}]},"session_id":"chat_abc123"}
+{"type":"assistant","message":{"role":"assistant","content":[{"type":"text","text":"Starting work on the requested task."}]},"session_id":"chat_abc123","model_call_id":"mc_1","timestamp_ms":1767000000137}
+{"type":"tool_call","call_id":"call_2","model_call_id":"mc_2","session_id":"chat_abc123","subtype":"started","tool_call":{"readToolCall":{"args":{"path":"/tmp/repo/README.md"}}},"timestamp_ms":1767000000274}
+{"type":"tool_call","call_id":"call_2","model_call_id":"mc_2","session_id":"chat_abc123","subtype":"completed","tool_call":{"readToolCall":{"args":{"path":"/tmp/repo/README.md"},"result":{"success":{"content":"x","isEmpty":false,"exceededLimit":false,"totalLines":1,"fileSize":1,"path":"/tmp/repo/README.md","readRange":{},"relatedCursorRulePaths":[],"relatedCursorRules":[]}}}},"timestamp_ms":1767000000411}
+{"type":"tool_call","call_id":"call_3","model_call_id":"mc_3","session_id":"chat_abc123","subtype":"started","tool_call":{"editToolCall":{"args":{"path":"/tmp/repo/src/foo.ts","streamContent":"x"}}},"timestamp_ms":1767000000548}
+{"type":"tool_call","call_id":"call_3","model_call_id":"mc_3","session_id":"chat_abc123","subtype":"completed","tool_call":{"editToolCall":{"args":{"path":"/tmp/repo/src/foo.ts","streamContent":"x"},"result":{"success":{"path":"/tmp/repo/src/foo.ts","linesAdded":1,"linesRemoved":0,"diffString":"+x","afterFullFileContent":"x","message":"ok"}}}},"timestamp_ms":1767000000685}
+{"type":"tool_call","call_id":"call_4","model_call_id":"mc_4","session_id":"chat_abc123","subtype":"started","tool_call":{"editToolCall":{"args":{"path":"/tmp/repo/README.md","streamContent":"x"}}},"timestamp_ms":1767000000822}
+{"type":"tool_call","call_id":"call_4","model_call_id":"mc_4","session_id":"chat_abc123","subtype":"completed","tool_call":{"editToolCall":{"args":{"path":"/tmp/repo/README.md","streamContent":"x"},"result":{"success":{"path":"/tmp/repo/README.md","linesAdded":1,"linesRemoved":0,"diffString":"+x","afterFullFileContent":"x","message":"ok"}}}},"timestamp_ms":1767000000959}
+{"type":"tool_call","call_id":"call_5","model_call_id":"mc_5","session_id":"chat_abc123","subtype":"started","tool_call":{"editToolCall":{"args":{"path":"/tmp/repo/src/missing.ts","streamContent":"x"}}},"timestamp_ms":1767000001096}
+{"type":"tool_call","call_id":"call_5","model_call_id":"mc_5","session_id":"chat_abc123","subtype":"completed","tool_call":{"editToolCall":{"args":{"path":"/tmp/repo/src/missing.ts","streamContent":"x"},"result":{"error":{"path":"/tmp/repo/src/missing.ts","error":"permission denied","modelVisibleError":"permission denied"}}}},"timestamp_ms":1767000001233}
+{"type":"tool_call","call_id":"call_6","model_call_id":"mc_6","session_id":"chat_abc123","subtype":"started","tool_call":{"deleteToolCall":{"args":{"path":"/tmp/repo/src/old.ts"}}},"timestamp_ms":1767000001370}
+{"type":"tool_call","call_id":"call_6","model_call_id":"mc_6","session_id":"chat_abc123","subtype":"completed","tool_call":{"deleteToolCall":{"args":{"path":"/tmp/repo/src/old.ts"},"result":{"success":{"path":"/tmp/repo/src/old.ts","deletedFile":true,"fileSize":3,"prevContent":"old"}}}},"timestamp_ms":1767000001507}
+{"type":"assistant","message":{"role":"assistant","content":[{"type":"text","text":"Added src/foo.ts and updated README.md."}]},"session_id":"chat_abc123","model_call_id":"mc_7","timestamp_ms":1767000001644}
+{"type":"result","subtype":"success","duration_ms":4200,"duration_api_ms":3900,"is_error":false,"result":"Added src/foo.ts and updated README.md.","session_id":"chat_abc123","request_id":"req_8","usage":{"inputTokens":1200,"outputTokens":300,"cacheReadTokens":0,"cacheWriteTokens":0}}

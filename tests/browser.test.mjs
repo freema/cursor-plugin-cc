@@ -4,7 +4,6 @@ import { listJobs } from '../plugins/cursor/scripts/lib/jobs.mjs';
 import {
   BROWSER_FALLBACK_FIXTURE,
   BROWSER_HAPPY_FIXTURE,
-  BROWSER_HAPPY_NESTED_FIXTURE,
   STUB_BIN,
   makeTempHome,
 } from './helpers.mjs';
@@ -102,25 +101,6 @@ describe('browser', () => {
     expect(job.prompt).toContain('BROWSER');
     expect(job.prompt).toContain('http://localhost:3000');
     expect(job.cursorChatId).toBe('chat_browser_001');
-  });
-
-  it('happy path: nested tool_use blocks (realistic Cursor schema) are detected', async () => {
-    process.env.CURSOR_AGENT_STUB_FIXTURE = BROWSER_HAPPY_NESTED_FIXTURE;
-    const outSpy = vi.spyOn(process.stdout, 'write').mockImplementation(() => true);
-    try {
-      const code = await browserMain([
-        '--no-git-check',
-        '--skip-mcp-check',
-        '--',
-        'http://localhost:3002 verify homepage loads',
-      ]);
-      expect(code).toBe(0);
-    } finally {
-      outSpy.mockRestore();
-    }
-    const jobs = listJobs(tmp.dir);
-    const job = jobs[0];
-    expect(job.status).toBe('done');
     expect(job.summary ?? '').not.toMatch(/post-flight/i);
   });
 

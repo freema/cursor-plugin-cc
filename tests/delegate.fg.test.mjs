@@ -41,6 +41,10 @@ describe('delegate foreground', () => {
         'hello world task',
       ]);
       expect(code).toBe(0);
+      const printed = writeSpy.mock.calls.map((c) => String(c[0])).join('');
+      // Progress lines name the tool, and the report lists what was edited.
+      expect(printed).toContain('• edit\n');
+      expect(printed).toContain('**Files touched:**\n- src/foo.ts\n');
     } finally {
       writeSpy.mockRestore();
     }
@@ -50,7 +54,7 @@ describe('delegate foreground', () => {
     expect(job.status).toBe('done');
     expect(job.model).toBe('composer-2.5-fast');
     expect(job.cursorChatId).toBe('chat_abc123');
-    expect(job.filesTouched?.length ?? 0).toBeGreaterThan(0);
+    expect(job.filesTouched).toEqual(['src/foo.ts', 'README.md', 'src/old.ts']);
   });
 
   it('refuses outside a git repo without --no-git-check', async () => {
