@@ -36,9 +36,13 @@ Use the skill only to shape the forwarded prompt. Do not use it to review the di
 ### 2. Invoke `/cursor:delegate` via a single `Bash` call
 
 ```bash
-node "${CLAUDE_PLUGIN_ROOT}/scripts/delegate.mjs" \
-  -- --model fast "<prompt>"
+node "${CLAUDE_PLUGIN_ROOT}/scripts/delegate.mjs" --args-stdin <<'CURSOR_PLUGIN_CC_ARGS_EOF'
+--model fast
+<prompt>
+CURSOR_PLUGIN_CC_ARGS_EOF
 ```
+
+Flags go on the first line, the prompt on the lines after it. Always pass the prompt through this quoted heredoc and never as a quoted command-line argument: a prompt holds backticks, `$` and quotes, and the shell would execute or strip them.
 
 Use `--background` only if the user explicitly asked for it, or the task obviously exceeds ~5 minutes.
 

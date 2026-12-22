@@ -4,7 +4,11 @@ argument-hint: '[--doctor] [--print-models] [--install] [--json] [--enable-revie
 allowed-tools: Bash(node:*)
 ---
 
-!`node "${CLAUDE_PLUGIN_ROOT}/scripts/setup.mjs" -- "$ARGUMENTS"`
+```!
+node "${CLAUDE_PLUGIN_ROOT}/scripts/setup.mjs" --args-stdin <<'CURSOR_PLUGIN_CC_ARGS_EOF'
+$ARGUMENTS
+CURSOR_PLUGIN_CC_ARGS_EOF
+```
 
 Present the check results as-is. If any check failed, tell the user concretely what to do (install cursor-agent, run `cursor-agent login`). Never attempt to run the installer yourself.
 

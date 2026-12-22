@@ -12,6 +12,8 @@
 // `--` is treated as an explicit delimiter: tokens after it are ALL positional
 // (no further flag parsing), matching the conventional Unix meaning.
 
+import { readFileSync } from 'node:fs';
+
 /**
  * Split a raw argument string on whitespace, honouring single/double quotes
  * and backslash escapes. Quoted spans preserve inner whitespace.
@@ -358,4 +360,38 @@ export function collapsePromptArgv(rawArgv, booleans = []) {
 export function parseTimeout(raw, fallback = 1800) {
   const n = typeof raw === 'number' ? raw : raw == null || raw === '' ? NaN : Number(raw);
   return Number.isFinite(n) && n > 0 ? n : fallback;
+}
+
+/** Flag that tells a command script to take the user's text from stdin. */
+export const ARGS_STDIN_FLAG = '--args-stdin';
+
+function readStdin() {
+  try {
+    return readFileSync(0, 'utf8');
+  } catch {
+    // stdin closed or not readable — same as empty input.
+    return '';
+  }
+}
+
+/**
+ * Slash-command wrappers hand the user's text over on stdin through a quoted
+ * heredoc (`<<'EOF'`), never as a shell word: inside `"$ARGUMENTS"` the shell
+ * still runs `$(…)` and backticks, expands `$VAR` and eats quotes, so a prompt
+ * such as "fix `parseArgs`" was silently mangled and pasted text could execute
+ * commands. With `--args-stdin` present (before any `--`), the flag is dropped
+ * and stdin — minus the one newline the heredoc appends — becomes the packed
+ * argument string after `--`, exactly where `"$ARGUMENTS"` used to arrive.
+ *
+ * @param {string[]} rawArgv
+ * @param {() => string} [read]  Injectable for tests.
+ * @returns {string[]}
+ */
+export function withStdinArgs(rawArgv, read = readStdin) {
+  const delimiterIdx = rawArgv.indexOf('--');
+  const flagIdx = rawArgv.indexOf(ARGS_STDIN_FLAG);
+  if (flagIdx === -1 || (delimiterIdx !== -1 && flagIdx > delimiterIdx)) return rawArgv;
+  const rest = rawArgv.filter((_, i) => i !== flagIdx);
+  const text = read().replace(/\r?\n$/, '');
+  return rest.includes('--') ? [...rest, text] : [...rest, '--', text];
 }

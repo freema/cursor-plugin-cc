@@ -29,7 +29,7 @@
 import { existsSync, writeFileSync } from 'node:fs';
 import { mkdirSync } from 'node:fs';
 import { dirname, isAbsolute, join, relative, resolve } from 'node:path';
-import { collapseCommandArgv, parseArgv, parseTimeout } from './lib/args.mjs';
+import { collapseCommandArgv, parseArgv, parseTimeout, withStdinArgs } from './lib/args.mjs';
 import { main as delegateMain } from './delegate.mjs';
 import { getConfig } from './lib/config.mjs';
 import { isGitRepo, repoRoot } from './lib/git.mjs';
@@ -322,7 +322,7 @@ export async function main(rawArgv) {
 const invokedAsScript = __isScript(import.meta.url);
 
 if (invokedAsScript) {
-  main(process.argv.slice(2))
+  main(withStdinArgs(process.argv.slice(2)))
     .then((code) => process.exit(code))
     .catch((err) => {
       process.stderr.write(

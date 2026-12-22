@@ -2,7 +2,7 @@
 import { accessSync, constants as fsConstants, existsSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { parseCommandArgv } from './lib/args.mjs';
+import { parseCommandArgv, withStdinArgs } from './lib/args.mjs';
 import { getConfig, setConfigValue } from './lib/config.mjs';
 import {
   authStatus,
@@ -299,7 +299,7 @@ import { invokedAsScript as __isScript } from './lib/invoked.mjs';
 const invokedAsScript = __isScript(import.meta.url);
 
 if (invokedAsScript) {
-  main(process.argv.slice(2))
+  main(withStdinArgs(process.argv.slice(2)))
     .then((code) => process.exit(code))
     .catch((err) => {
       process.stderr.write(`setup failed: ${err instanceof Error ? err.message : String(err)}\n`);

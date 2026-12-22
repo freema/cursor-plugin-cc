@@ -38,6 +38,7 @@ Execution mode rules:
 Argument handling:
 
 - Preserve the user's arguments exactly.
+- Hand them to the script on stdin, through the quoted heredoc shown below, exactly as printed. Never put them on the command line or inside quotes: the shell would run `$(…)` and backticks found in the user's text and drop its quotes.
 - Do not strip `--wait` or `--background` yourself — pass them through untouched; the script reads them.
 - Do not weaken the adversarial framing or rewrite the user's focus text.
 - Uses the same review-target selection as `/cursor:review`: working-tree review, branch review, and `--base <ref>`.
@@ -48,7 +49,9 @@ Foreground flow:
 - Run:
 
 ```bash
-node "${CLAUDE_PLUGIN_ROOT}/scripts/review.mjs" --adversarial --wait -- "$ARGUMENTS"
+node "${CLAUDE_PLUGIN_ROOT}/scripts/review.mjs" --adversarial --wait --args-stdin <<'CURSOR_PLUGIN_CC_ARGS_EOF'
+$ARGUMENTS
+CURSOR_PLUGIN_CC_ARGS_EOF
 ```
 
 - Return the command stdout verbatim, exactly as-is — it is a code review. Do not paraphrase, summarize, or add commentary before or after it.
@@ -59,7 +62,9 @@ Background flow:
 - Run the SAME command with `--background` instead of `--wait`, as a normal (foreground) `Bash` call — `review.mjs` detaches the worker itself and returns a job id immediately, so do **not** set `run_in_background`:
 
 ```bash
-node "${CLAUDE_PLUGIN_ROOT}/scripts/review.mjs" --adversarial --background -- "$ARGUMENTS"
+node "${CLAUDE_PLUGIN_ROOT}/scripts/review.mjs" --adversarial --background --args-stdin <<'CURSOR_PLUGIN_CC_ARGS_EOF'
+$ARGUMENTS
+CURSOR_PLUGIN_CC_ARGS_EOF
 ```
 
 - Present the returned job id and the `/cursor:status` / `/cursor:result` hints exactly as printed. Do not poll or wait for completion in this turn.

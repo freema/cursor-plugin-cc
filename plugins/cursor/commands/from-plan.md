@@ -4,7 +4,11 @@ argument-hint: '[plan-name-fragment|path] [--delegate] [--out-dir <dir>] [--in-p
 allowed-tools: Bash(node:*)
 ---
 
-!`node "${CLAUDE_PLUGIN_ROOT}/scripts/from-plan.mjs" -- "$ARGUMENTS"`
+```!
+node "${CLAUDE_PLUGIN_ROOT}/scripts/from-plan.mjs" --args-stdin <<'CURSOR_PLUGIN_CC_ARGS_EOF'
+$ARGUMENTS
+CURSOR_PLUGIN_CC_ARGS_EOF
+```
 
 Render the output verbatim. The command has two modes:
 

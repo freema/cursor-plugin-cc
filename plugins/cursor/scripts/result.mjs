@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-import { parseCommandArgv } from './lib/args.mjs';
+import { parseCommandArgv, withStdinArgs } from './lib/args.mjs';
 import { repoRoot } from './lib/git.mjs';
 import { jobNotFoundMessage } from './lib/hints.mjs';
 import { mostRecentFinishedJob, readJob } from './lib/jobs.mjs';
@@ -67,7 +67,7 @@ import { invokedAsScript as __isScript } from './lib/invoked.mjs';
 const invokedAsScript = __isScript(import.meta.url);
 
 if (invokedAsScript) {
-  main(process.argv.slice(2))
+  main(withStdinArgs(process.argv.slice(2)))
     .then((code) => process.exit(code))
     .catch((err) => {
       process.stderr.write(`result failed: ${err instanceof Error ? err.message : String(err)}\n`);

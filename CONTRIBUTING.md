@@ -62,15 +62,23 @@ The plugin has a consistent recipe. Follow it exactly for any new command — re
    - Starts with `#!/usr/bin/env node`.
    - Imports `parseArgv`, `collapseArguments` from `./lib/args.mjs`.
    - Exports `async function main(rawArgv): Promise<number>` returning the exit code.
-   - Uses `invokedAsScript(import.meta.url)` from `./lib/invoked.mjs` for the "am I the entry point?" guard.
+   - Uses `invokedAsScript(import.meta.url)` from `./lib/invoked.mjs` for the "am I the entry point?" guard, and calls `main(withStdinArgs(process.argv.slice(2)))` there so `--args-stdin` works.
    - Writes **structured Markdown** to stdout so Claude Code renders it. Stick to bullet lists, tables, and fenced code blocks — nothing Claude has to paraphrase.
    - Writes errors to stderr; return code 2 for bad input, 1 for runtime failure, 0 for success.
 3. **Write `plugins/cursor/commands/<cmd>.md`.**
    - Frontmatter: `description`, `argument-hint`, `allowed-tools: Bash(node:*)`.
-   - Body: `!` + a single line `` `node "${CLAUDE_PLUGIN_ROOT}/scripts/<cmd>.mjs" -- "$ARGUMENTS"` `` (quotes around `$ARGUMENTS` are mandatory — zsh will glob otherwise).
+   - Body: a fenced `` ```! `` block that hands the user's text to the script on stdin through a quoted heredoc. Never put `$ARGUMENTS` on the command line, quoted or not — the shell would run `$(…)` and backticks from the user's text:
+
+     ````markdown
+     ```!
+     node "${CLAUDE_PLUGIN_ROOT}/scripts/<cmd>.mjs" --args-stdin <<'CURSOR_PLUGIN_CC_ARGS_EOF'
+     $ARGUMENTS
+     CURSOR_PLUGIN_CC_ARGS_EOF
+     ```
+     ````
    - Add a one-paragraph note telling Claude Code how to render the output (usually "verbatim, do not paraphrase").
 4. **Write `tests/<cmd>.test.mjs`.**
-   - Import `main` from `../scripts/<cmd>.mjs`.
+   - Import `main` from `../plugins/cursor/scripts/<cmd>.mjs`.
    - Use the stub `cursor-agent` binary (`tests/fixtures/cursor-agent-stub.mjs`) via `CURSOR_AGENT_BIN` env and a fixture NDJSON.
    - Spy on `process.stdout.write` and `process.stderr.write` to assert output without polluting the test runner.
    - Cover: happy path, bad input (exit 2), empty env (graceful degradation).

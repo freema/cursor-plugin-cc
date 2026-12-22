@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-import { collapsePromptArgv, parseArgv, parseTimeout } from './lib/args.mjs';
+import { collapsePromptArgv, parseArgv, parseTimeout, withStdinArgs } from './lib/args.mjs';
 import { listConfiguredMcps, resolveModel, runHeadless } from './lib/cursor.mjs';
 import { isGitRepo, repoRoot } from './lib/git.mjs';
 import { id as newId } from './lib/id.mjs';
@@ -310,7 +310,7 @@ import { invokedAsScript as __isScript } from './lib/invoked.mjs';
 const invokedAsScript = __isScript(import.meta.url);
 
 if (invokedAsScript) {
-  main(process.argv.slice(2))
+  main(withStdinArgs(process.argv.slice(2)))
     .then((code) => process.exit(code))
     .catch((err) => {
       process.stderr.write(

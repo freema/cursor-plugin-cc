@@ -513,7 +513,7 @@ You skipped `/reload-plugins`. Claude Code only picks up newly-installed plugin 
 
 ### `Shell command failed for pattern ... no matches found: review?`
 
-Zsh globbing on `?` or `*` in your prompt. This should not happen in `v0.2.0+` because every command wrapper quotes `"$ARGUMENTS"`. If you see it, your plugin is outdated — reinstall: `/plugin marketplace remove tomas-cursor && /plugin marketplace add freema/cursor-plugin-cc && /plugin install cursor@tomas-cursor && /reload-plugins`.
+Zsh globbing on `?` or `*` in your prompt. This should not happen in `v0.2.0+`, and since `v0.7.0` your text does not reach the shell at all — the command wrappers hand it to the scripts on stdin. If you see it, your plugin is outdated — reinstall: `/plugin marketplace remove tomas-cursor && /plugin marketplace add freema/cursor-plugin-cc && /plugin install cursor@tomas-cursor && /reload-plugins`.
 
 ### `Error: Cannot find module '.../dist/<cmd>.js'` or `'.../scripts/<cmd>.mjs'`
 
