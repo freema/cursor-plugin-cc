@@ -67,7 +67,7 @@ The plugin has a consistent recipe. Follow it exactly for any new command — re
    - Writes errors to stderr; return code 2 for bad input, 1 for runtime failure, 0 for success.
 3. **Write `plugins/cursor/commands/<cmd>.md`.**
    - Frontmatter: `description`, `argument-hint`, `allowed-tools: Bash(node:*)`.
-   - Body: a fenced `` ```! `` block that hands the user's text to the script on stdin through a quoted heredoc. Never put `$ARGUMENTS` on the command line, quoted or not — the shell would run `$(…)` and backticks from the user's text:
+   - Body: a fenced block, opened with three backticks and `!`, that hands the user's text to the script on stdin through a quoted heredoc. Never put `$ARGUMENTS` on the command line, quoted or not — the shell would run `$(…)` and backticks from the user's text:
 
      ````markdown
      ```!
@@ -76,7 +76,9 @@ The plugin has a consistent recipe. Follow it exactly for any new command — re
      CURSOR_PLUGIN_CC_ARGS_EOF
      ```
      ````
+
    - Add a one-paragraph note telling Claude Code how to render the output (usually "verbatim, do not paraphrase").
+
 4. **Write `tests/<cmd>.test.mjs`.**
    - Import `main` from `../plugins/cursor/scripts/<cmd>.mjs`.
    - Use the stub `cursor-agent` binary (`tests/fixtures/cursor-agent-stub.mjs`) via `CURSOR_AGENT_BIN` env and a fixture NDJSON.
