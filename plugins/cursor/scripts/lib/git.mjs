@@ -1,5 +1,7 @@
-import { readFileSync, statSync } from 'node:fs';
-import { join } from 'node:path';
+import { createHash } from 'node:crypto';
+import { readFileSync, realpathSync, statSync } from 'node:fs';
+import { dirname, join, sep } from 'node:path';
+import { jobsDir } from './paths.mjs';
 import { run } from './run.mjs';
 
 /**
@@ -281,4 +283,91 @@ export async function collectReviewContext(cwd, opts = {}) {
     truncated,
     isEmpty: false,
   };
+}
+
+/**
+ * @typedef {Object} TreeFingerprint
+ * @property {string} head                 Commit HEAD points at ('' when unborn).
+ * @property {Map<string, string>} files   path → status + content hash, for
+ *                                         every file git reports as changed
+ *                                         or untracked.
+ */
+
+/** Files above this size are compared by size and mtime, not content. */
+const FINGERPRINT_MAX_BYTES = 8 * 1024 * 1024;
+
+function real(path) {
+  try {
+    return realpathSync(path);
+  } catch {
+    return path;
+  }
+}
+
+function fileSignature(path) {
+  try {
+    const st = statSync(path);
+    if (!st.isFile()) return 'not-a-file';
+    if (st.size > FINGERPRINT_MAX_BYTES) return `big:${st.size}:${st.mtimeMs}`;
+    return createHash('sha1').update(readFileSync(path)).digest('hex');
+  } catch {
+    return 'missing';
+  }
+}
+
+/**
+ * Snapshot of everything in the working tree that differs from HEAD, to tell
+ * afterwards whether a run that was supposed to be read-only changed
+ * anything. Covers tracked edits, staging, deletions, untracked files and
+ * new commits; files ignored by git are not seen. The plugin's own job
+ * records and logs are left out, in case its home lies inside the repository.
+ *
+ * @param {string} cwd
+ * @returns {Promise<TreeFingerprint|null>}  null when `cwd` is not a git repo.
+ */
+export async function workingTreeFingerprint(cwd) {
+  const status = await git(cwd, ['status', '--porcelain=v1', '-z', '--untracked-files=all']);
+  if (status.exitCode !== 0) return null;
+  const top = await git(cwd, ['rev-parse', '--show-toplevel']);
+  const root = top.exitCode === 0 && top.stdout.trim() ? top.stdout.trim() : cwd;
+  const head = await git(cwd, ['rev-parse', '--verify', '--quiet', 'HEAD']);
+  const own = real(dirname(jobsDir(root)));
+  const realRoot = real(root);
+  /** @type {Map<string, string>} */
+  const files = new Map();
+  const records = status.stdout.split('\0');
+  for (let i = 0; i < records.length; i += 1) {
+    const record = records[i];
+    if (!record || record.length < 4) continue;
+    const xy = record.slice(0, 2);
+    const path = record.slice(3);
+    // A rename or copy is followed by one more record: the original path.
+    if (xy[0] === 'R' || xy[0] === 'C') i += 1;
+    const abs = join(realRoot, path);
+    if (abs === own || abs.startsWith(own + sep)) continue;
+    files.set(path, `${xy}:${fileSignature(abs)}`);
+  }
+  return { head: head.exitCode === 0 ? head.stdout.trim() : '', files };
+}
+
+/**
+ * What changed between two fingerprints: file paths, plus a `HEAD (…)` entry
+ * when a commit was made or checked out. Empty when either side is missing.
+ *
+ * @param {TreeFingerprint|null} before
+ * @param {TreeFingerprint|null} after
+ * @returns {string[]}
+ */
+export function changedSince(before, after) {
+  if (!before || !after) return [];
+  const changed = [];
+  for (const path of new Set([...before.files.keys(), ...after.files.keys()])) {
+    if (before.files.get(path) !== after.files.get(path)) changed.push(path);
+  }
+  if (before.head !== after.head) {
+    changed.push(
+      `HEAD (moved from ${before.head.slice(0, 8) || 'nothing'} to ${after.head.slice(0, 8) || 'nothing'})`,
+    );
+  }
+  return changed;
 }

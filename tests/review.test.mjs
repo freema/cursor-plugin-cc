@@ -1,8 +1,9 @@
 import { execFileSync } from 'node:child_process';
-import { writeFileSync } from 'node:fs';
+import { readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { main as reviewMain, buildReviewPrompt } from '../plugins/cursor/scripts/review.mjs';
+import { changedSince, workingTreeFingerprint } from '../plugins/cursor/scripts/lib/git.mjs';
 import { listJobs } from '../plugins/cursor/scripts/lib/jobs.mjs';
 import {
   REVIEW_HAPPY_FIXTURE,
@@ -116,6 +117,113 @@ describe('review', () => {
     expect(job.status).toBe('failed');
     expect(job.summary).toMatch(/post-flight/i);
     expect(job.summary).toMatch(/read-only/i);
+  });
+
+  describe('read-only run', () => {
+    const ENV = [
+      'CURSOR_AGENT_STUB_ARGS_OUT',
+      'CURSOR_AGENT_STUB_HELP',
+      'CURSOR_AGENT_STUB_TOUCH',
+      'CURSOR_AGENT_STUB_STDERR',
+      'CURSOR_PLUGIN_CC_REVIEW_MODE',
+    ];
+    afterEach(() => {
+      for (const k of ENV) delete process.env[k];
+    });
+
+    async function review() {
+      initRepo(tmp.dir);
+      writeFileSync(join(tmp.dir, 'foo.ts'), 'export const foo = 42;\n');
+      const argsOut = join(tmp.dir, '..', `args-${process.pid}-${Date.now()}.json`);
+      process.env.CURSOR_AGENT_STUB_ARGS_OUT = argsOut;
+      const outSpy = vi.spyOn(process.stdout, 'write').mockImplementation(() => true);
+      try {
+        await reviewMain(['--wait']);
+        return {
+          printed: outSpy.mock.calls.map((c) => String(c[0])).join(''),
+          args: JSON.parse(readFileSync(argsOut, 'utf8')),
+          job: listJobs(tmp.dir)[0],
+        };
+      } finally {
+        outSpy.mockRestore();
+        rmSync(argsOut, { force: true });
+      }
+    }
+
+    it('never passes --force and asks for the read-only mode the CLI offers', async () => {
+      const { args, job } = await review();
+      expect(args).not.toContain('--force');
+      expect(args.slice(args.indexOf('--mode'), args.indexOf('--mode') + 2)).toEqual([
+        '--mode',
+        'ask',
+      ]);
+      expect(job.status).toBe('done');
+    });
+
+    it('leaves --mode out on a cursor-agent build that does not have it', async () => {
+      process.env.CURSOR_AGENT_STUB_HELP = 'Options:\n  -f, --force\n  --model <model>\n';
+      const { args } = await review();
+      expect(args).not.toContain('--mode');
+      expect(args).not.toContain('--force');
+    });
+
+    it('CURSOR_PLUGIN_CC_REVIEW_MODE overrides the probe', async () => {
+      process.env.CURSOR_PLUGIN_CC_REVIEW_MODE = 'off';
+      expect((await review()).args).not.toContain('--mode');
+    });
+
+    it('flags a review that changed the working tree without reporting any edit', async () => {
+      // The fixture holds no tool calls at all: only the before/after
+      // comparison of the working tree can catch this one.
+      process.env.CURSOR_AGENT_STUB_TOUCH = join(tmp.dir, 'sneaky.ts');
+      const { job, printed } = await review();
+      expect(job.status).toBe('failed');
+      expect(job.summary).toMatch(/read-only/i);
+      expect(job.summary).toContain('sneaky.ts');
+      expect(printed).toContain('sneaky.ts');
+    });
+
+    it('shows stderr when the reviewer could not start', async () => {
+      process.env.CURSOR_AGENT_STUB_STDERR = 'Error: Authentication required.';
+      const { job, printed } = await review();
+      expect(job.status).toBe('failed');
+      expect(printed).toContain('Authentication required');
+    });
+  });
+
+  describe('workingTreeFingerprint', () => {
+    it('sees edits, new files, deletions, staging and commits — and nothing when nothing changed', async () => {
+      initRepo(tmp.dir);
+      writeFileSync(join(tmp.dir, 'dirty.ts'), 'a\n');
+      const base = await workingTreeFingerprint(tmp.dir);
+      expect(changedSince(base, await workingTreeFingerprint(tmp.dir))).toEqual([]);
+
+      writeFileSync(join(tmp.dir, 'dirty.ts'), 'b\n'); // already untracked, new content
+      writeFileSync(join(tmp.dir, 'new file.ts'), 'x\n');
+      rmSync(join(tmp.dir, 'foo.ts'));
+      expect(changedSince(base, await workingTreeFingerprint(tmp.dir)).sort()).toEqual([
+        'dirty.ts',
+        'foo.ts',
+        'new file.ts',
+      ]);
+
+      const beforeStage = await workingTreeFingerprint(tmp.dir);
+      git(tmp.dir, ['add', 'dirty.ts']);
+      expect(changedSince(beforeStage, await workingTreeFingerprint(tmp.dir))).toEqual([
+        'dirty.ts',
+      ]);
+
+      const beforeCommit = await workingTreeFingerprint(tmp.dir);
+      git(tmp.dir, ['commit', '--quiet', '-m', 'sneaky']);
+      const after = changedSince(beforeCommit, await workingTreeFingerprint(tmp.dir));
+      expect(after.some((c) => c.startsWith('HEAD'))).toBe(true);
+    });
+
+    it('is null outside a git repository, and null never reports changes', async () => {
+      const fp = await workingTreeFingerprint(tmp.dir);
+      expect(fp).toBeNull();
+      expect(changedSince(null, null)).toEqual([]);
+    });
   });
 
   it('adversarial flag runs end-to-end and completes', async () => {

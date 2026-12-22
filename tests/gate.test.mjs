@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { setConfigValue } from '../plugins/cursor/scripts/lib/config.mjs';
 import { handleStop, parseGateOutput } from '../plugins/cursor/scripts/stop-review-gate-hook.mjs';
@@ -78,6 +79,20 @@ describe('stop review gate', () => {
     setConfigValue(tmp.dir, 'stopReviewGate', true);
     await handleStop({ cwd: tmp.dir, last_assistant_message: 'edited foo.ts' }, io);
     expect(stdout).toBe('');
+  });
+
+  it('runs the gate review without --force, in the read-only mode', async () => {
+    setConfigValue(tmp.dir, 'stopReviewGate', true);
+    const argsOut = `${tmp.dir}/gate-args.json`;
+    process.env.CURSOR_AGENT_STUB_ARGS_OUT = argsOut;
+    try {
+      await handleStop({ cwd: tmp.dir, last_assistant_message: 'edited foo.ts' }, io);
+    } finally {
+      delete process.env.CURSOR_AGENT_STUB_ARGS_OUT;
+    }
+    const args = JSON.parse(readFileSync(argsOut, 'utf8'));
+    expect(args).not.toContain('--force');
+    expect(args).toContain('--mode');
   });
 
   it('emits a block decision on a BLOCK verdict', async () => {

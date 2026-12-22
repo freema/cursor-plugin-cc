@@ -36,6 +36,12 @@ describe('buildArgs', () => {
     expect(args).toContain('--resume=chat_xyz');
   });
 
+  it('adds --mode when a read-only mode is requested', () => {
+    const args = buildArgs({ model: 'auto', force: false, mode: 'ask' });
+    expect(args.slice(-2)).toEqual(['--mode', 'ask']);
+    expect(buildArgs({ model: 'auto' })).not.toContain('--mode');
+  });
+
   it('adds --approve-mcps when requested', () => {
     const args = buildArgs({ prompt: 'hi', model: 'auto', approveMcps: true });
     expect(args).toContain('--approve-mcps');

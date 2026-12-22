@@ -13,8 +13,13 @@
 
 import { readFileSync } from 'node:fs';
 import { getConfig } from './lib/config.mjs';
-import { authStatus, resolveBin, resolveModel, runHeadless } from './lib/cursor.mjs';
-import { repoRoot } from './lib/git.mjs';
+import { authStatus, readOnlyMode, resolveBin, resolveModel, runHeadless } from './lib/cursor.mjs';
+import {
+  changedSince,
+  collectReviewContext,
+  repoRoot,
+  workingTreeFingerprint,
+} from './lib/git.mjs';
 import { id as newId } from './lib/id.mjs';
 import { SESSION_ID_ENV, listJobs, rawLogPath } from './lib/jobs.mjs';
 import { ensureDir, logsDir } from './lib/paths.mjs';
@@ -23,6 +28,8 @@ import { interpolateTemplate, loadPromptTemplate } from './lib/prompts.mjs';
 import { invokedAsScript as __isScript } from './lib/invoked.mjs';
 
 const GATE_TIMEOUT_SEC = 600;
+// The gate prompt carries the working-tree diff; keep it well below the review cap.
+const GATE_MAX_DIFF_BYTES = 64_000;
 
 /** @returns {Record<string, unknown>} */
 function readHookInput() {
@@ -72,19 +79,41 @@ export function parseGateOutput(text) {
 async function runGateReview(input, root) {
   const template = loadPromptTemplate('stop-review-gate');
   const last = String(input.last_assistant_message ?? '').trim();
+  // The gate runs read-only (no `--force`, the CLI's read-only mode when it
+  // has one), so the reviewer may be unable to run git itself. Hand it the
+  // repository state it is told to verify against.
+  const context = await collectReviewContext(root, {
+    scope: 'working-tree',
+    maxDiffBytes: GATE_MAX_DIFF_BYTES,
+  });
+  const state = context.error
+    ? ''
+    : context.isEmpty
+      ? 'Repository state: the working tree has no uncommitted changes.'
+      : `Repository state (${context.label}):\n\n${context.body}`;
   const prompt = interpolateTemplate(template, {
     CLAUDE_RESPONSE_BLOCK: last ? `Previous Claude response:\n${last}` : '',
+    REPOSITORY_STATE_BLOCK: state,
   });
   ensureDir(logsDir(root));
+  const before = await workingTreeFingerprint(root);
   const result = await runHeadless({
     prompt,
     model: resolveModel(undefined),
     cloud: false,
-    force: true,
+    force: false,
+    mode: await readOnlyMode(),
     timeoutSec: GATE_TIMEOUT_SEC,
     logPath: rawLogPath(root, `gate-${newId(8)}`),
     cwd: root,
   });
+  const changed = changedSince(before, await workingTreeFingerprint(root));
+  if (changed.length > 0) {
+    return {
+      ok: false,
+      reason: `The stop-gate review was supposed to be read-only, but ${changed.length} file(s) changed while it ran: ${changed.join(', ')}. Inspect the working tree before continuing.`,
+    };
+  }
   if (result.killed) {
     return {
       ok: false,

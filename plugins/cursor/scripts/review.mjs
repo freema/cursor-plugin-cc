@@ -3,8 +3,14 @@ import { spawn } from 'node:child_process';
 import { openSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { collapsePromptArgv, parseArgv, parseTimeout, withStdinArgs } from './lib/args.mjs';
-import { resolveModel, runHeadless } from './lib/cursor.mjs';
-import { collectReviewContext, isGitRepo, repoRoot } from './lib/git.mjs';
+import { readOnlyMode, resolveModel, runHeadless } from './lib/cursor.mjs';
+import {
+  changedSince,
+  collectReviewContext,
+  isGitRepo,
+  repoRoot,
+  workingTreeFingerprint,
+} from './lib/git.mjs';
 import { stderrNote } from './lib/hints.mjs';
 import { id as newId } from './lib/id.mjs';
 import {
@@ -77,11 +83,16 @@ function renderResult(out, { jobId, status, summary, chatId, warnings }) {
   out(`\nRun \`/cursor:status ${jobId}\` for the full record.\n`);
 }
 
-function postFlightWarnings(summary) {
+/**
+ * @param {{filesTouched: string[]}} summary  What the run itself reported.
+ * @param {string[]} changed  What differs in the working tree afterwards.
+ */
+function postFlightWarnings(summary, changed) {
   const warnings = [];
-  if (summary.filesTouched.length > 0) {
+  const files = [...new Set([...summary.filesTouched, ...changed])];
+  if (files.length > 0) {
     warnings.push(
-      `This was a read-only review, but the run touched ${summary.filesTouched.length} file(s): ${summary.filesTouched.join(
+      `This was a read-only review, but ${files.length} file(s) changed while it ran: ${files.join(
         ', ',
       )}. Inspect your working tree — the reviewer should not have written anything.`,
     );
@@ -98,18 +109,27 @@ async function runReview({ flags, context, jobId, root, onEvent }) {
     focus: flags.focus,
     adversarial: flags.adversarial,
   });
+  // Three layers keep a review read-only: no `--force` (nothing is
+  // auto-approved), the CLI's own read-only mode when this build has one, and
+  // a before/after comparison of the working tree for whatever gets past both.
+  const mode = await readOnlyMode();
+  const before = await workingTreeFingerprint(root);
   const result = await runHeadless({
     prompt,
     model,
     cloud: false,
-    force: flags.force,
+    force: false,
+    mode,
     timeoutSec: flags.timeout,
     logPath,
     onEvent,
   });
   const summary = summariseEvents(result.events);
   const chatId = extractChatId(result.events);
-  const warnings = postFlightWarnings(summary);
+  const warnings = postFlightWarnings(
+    summary,
+    changedSince(before, await workingTreeFingerprint(root)),
+  );
   const status =
     result.exitCode === 0 && summary.success && warnings.length === 0 ? 'done' : 'failed';
   // The prompt asks the reviewer to append a fenced ```json verdict block
@@ -233,10 +253,6 @@ async function runWorkerReview(jobId, flags, root) {
  */
 export async function main(rawArgv) {
   const flags = parseFlags(collapsePromptArgv(rawArgv, BOOLEAN_FLAGS));
-  // `cursor-agent --force` auto-approves any read tool the reviewer wants to
-  // run for extra context; the prompt forbids writes and a post-flight check
-  // flags any file the run touched anyway.
-  flags.force = true;
 
   if (flags.worker) {
     // The focus text is handed over verbatim via env to avoid a second

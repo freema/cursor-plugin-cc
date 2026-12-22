@@ -13,6 +13,7 @@ Only the latest tagged release on `main` is supported. Run `/cursor:setup --doct
 ## Known trade-offs the user should understand
 
 - **`--force` is on by default.** Every `/cursor:delegate` invocation passes `--force` (alias `--yolo`) to `cursor-agent`. That means Cursor will auto-apply file writes and run commands without prompting for each one. This is necessary for non-interactive use but it also means a poorly-scoped task can touch files outside what you intended. Use `--no-force` when running against code you do not fully control.
+- **Reviews run without `--force`.** `/cursor:review`, `/cursor:adversarial-review` and the stop-time review gate never pass `--force`, and they add `--mode ask` (Cursor's read-only mode) when the installed `cursor-agent --help` lists it; set `CURSOR_PLUGIN_CC_REVIEW_MODE=off` to leave the mode out, or `=plan` / `=ask` to force one. This asks Cursor not to write — it is not an enforced sandbox. As a backstop the plugin compares the working tree (`git status` plus file hashes, and `HEAD`) before and after the run and marks the review `failed` if anything changed. Files ignored by git are not covered by that check.
 - **`--trust` is always on.** Required by `cursor-agent` in headless mode to bypass the workspace-trust prompt. Do not point the plugin at repositories you do not already trust.
 - **`--approve-mcps` is set on `/cursor:browser`.** MCP servers configured in your `~/.cursor/mcp.json` get loaded automatically for that command. Only configure MCPs you trust.
 - **Slash-command text never reaches a shell as code.** The command files pass what you type to the scripts on stdin through a quoted heredoc, so `$(…)`, backticks and `$VAR` in a prompt are delivered to Cursor as written. One limit remains: a line consisting of exactly `CURSOR_PLUGIN_CC_ARGS_EOF` ends the heredoc early, and the lines after it would run as shell commands. Do not paste untrusted text that contains that line into a `/cursor:*` command.
@@ -21,7 +22,7 @@ Only the latest tagged release on `main` is supported. Run `/cursor:setup --doct
 
 ## Non-goals
 
-This plugin is not a sandbox. If you need stronger isolation, use `cursor-agent --sandbox enabled` manually (we expose it via a flag in a future release — see Roadmap) or run the whole thing in a container.
+This plugin is not a sandbox, and it does not turn on Cursor's own sandbox (`cursor-agent --sandbox enabled`): no command passes that flag and none is planned. If you need isolation, run Claude Code and the plugin inside a container or a VM.
 
 ## Supply-chain stance
 

@@ -253,6 +253,7 @@ export function resolveWindowsInstall(root) {
  * @property {boolean=} cloud
  * @property {boolean=} force              Default: true.
  * @property {boolean=} approveMcps
+ * @property {'ask'|'plan'=} mode           cursor-agent `--mode` (read-only modes).
  */
 
 /**
@@ -270,7 +271,34 @@ export function buildArgs(opts) {
   if (opts.cloud) args.push('--cloud');
   if (opts.resumeChatId) args.push(`--resume=${opts.resumeChatId}`);
   else if (opts.resumeLatest) args.push('--resume');
+  if (opts.mode) args.push('--mode', opts.mode);
   return args;
+}
+
+/** Env override for {@link readOnlyMode}: `ask`, `plan`, or `off`. */
+export const REVIEW_MODE_ENV = 'CURSOR_PLUGIN_CC_REVIEW_MODE';
+
+/**
+ * The `--mode` to run a review in so that cursor-agent itself refuses to
+ * write. `ask` is the CLI's read-only Q&A mode. Older builds do not have the
+ * flag and would reject it, so it is only used when `cursor-agent --help`
+ * lists it. `CURSOR_PLUGIN_CC_REVIEW_MODE=off` skips it, `=ask` / `=plan`
+ * forces one without probing.
+ *
+ * @returns {Promise<'ask'|'plan'|undefined>}
+ */
+export async function readOnlyMode() {
+  const override = process.env[REVIEW_MODE_ENV]?.trim().toLowerCase();
+  if (override === 'ask' || override === 'plan') return override;
+  if (override) return undefined;
+  try {
+    const res = await runAgent(['--help'], { timeoutMs: 10_000 });
+    const help = `${res.stdout}\n${res.stderr}`;
+    const line = help.split('\n').find((l) => /(^|\s)--mode[\s=<]/.test(l));
+    return line && /\bask\b/.test(help.slice(help.indexOf(line))) ? 'ask' : undefined;
+  } catch {
+    return undefined;
+  }
 }
 
 /**
@@ -283,6 +311,7 @@ export function buildArgs(opts) {
  * @property {boolean=} force
  * @property {boolean=} approveMcps
  * @property {string=} cwd
+ * @property {'ask'|'plan'=} mode           cursor-agent `--mode`; see readOnlyMode().
  * @property {number=} timeoutSec
  * @property {number=} graceMs             How long to wait after `result` before
  *                                         reaping, and between SIGTERM and

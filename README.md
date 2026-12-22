@@ -239,7 +239,7 @@ This is the closest thing to "plan in Claude, execute in Cursor" in one session:
 
 ### `/cursor:review [flags] [focus...]`
 
-Read-only code review of your git diff by a Cursor model. The plugin collects the diff itself, embeds it in a strict review-only prompt, runs `cursor-agent` over it, and prints the findings verbatim — grouped Blocking / Should-fix / Nits with a one-line verdict. It does **not** edit files; if the run touches the working tree anyway, a post-flight check marks the job `failed` and flags it. Tracked as a normal job, so `/cursor:status`, `/cursor:result` and `/cursor:cancel` all work on it.
+Read-only code review of your git diff by a Cursor model. The plugin collects the diff itself, embeds it in a strict review-only prompt, runs `cursor-agent` over it, and prints the findings verbatim — grouped Blocking / Should-fix / Nits with a one-line verdict. It does **not** edit files: the run gets no `--force`, it uses Cursor's read-only `--mode ask` when your `cursor-agent` has it, and the plugin compares the working tree before and after — if anything changed anyway, the job is marked `failed` and the files are listed. Tracked as a normal job, so `/cursor:status`, `/cursor:result` and `/cursor:cancel` all work on it.
 
 By default it picks the target automatically: a dirty working tree is reviewed as-is; a clean tree falls back to a branch diff against the detected default branch. Any trailing text is passed as a reviewer **focus**.
 
@@ -476,6 +476,7 @@ The task file stays in `tasks/` as a durable record — the contract between pla
 | `CURSOR_AGENT_BIN`               | Override binary path (used by the test suite). On Windows it may point at the `cursor-agent.cmd`/`.ps1` shim; the install next to it is launched directly.                           |
 | `CURSOR_PLUGIN_CC_HOME`          | Override the jobs-registry root. Default: an existing `~/.cursor-plugin-cc` if present, else Claude Code's plugin data dir (`CLAUDE_PLUGIN_DATA/state`), else `~/.cursor-plugin-cc`. |
 | `CURSOR_PLUGIN_CC_DEFAULT_MODEL` | Default `--model` when none is passed. Accepts the same aliases as `--model` (e.g. `composer`, `opus`). Falls back to `auto`.                                                        |
+| `CURSOR_PLUGIN_CC_REVIEW_MODE`   | `--mode` for reviews and the stop gate. Default: `ask` when the installed `cursor-agent --help` lists it. `ask` / `plan` force one, `off` leaves it out.                             |
 
 A repo-local `.cursor-plugin-cc.json` is on the roadmap for overriding the default model per repo; until then, set `--model` per invocation or pin `CURSOR_PLUGIN_CC_DEFAULT_MODEL` in your shell.
 

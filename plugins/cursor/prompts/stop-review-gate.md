@@ -11,6 +11,10 @@ Challenge whether that specific work and its design choices should ship.
 {{CLAUDE_RESPONSE_BLOCK}}
 </task>
 
+<repository_state>
+{{REPOSITORY_STATE_BLOCK}}
+</repository_state>
+
 <compact_output_contract>
 Return a compact final answer.
 Your first line must be exactly one of:
@@ -27,7 +31,7 @@ Use BLOCK only if the previous turn made code changes and you found something th
 
 <grounding_rules>
 Ground every blocking claim in the repository context or tool outputs you inspected during this run.
-Do not treat the previous Claude response as proof that code changes happened; verify that from the repository state before you block.
+Do not treat the previous Claude response as proof that code changes happened; verify that from the repository state before you block. The `repository_state` block above is the working tree as it is now; you may also read files. You run in a read-only mode and may not be able to run commands.
 Do not block based on older edits from earlier turns when the immediately previous turn did not itself make direct edits.
 </grounding_rules>
 
