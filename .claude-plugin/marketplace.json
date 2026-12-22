@@ -1,5 +1,6 @@
 {
   "name": "tomas-cursor",
+  "description": "Claude Code plugins by Tomas Grasl: hand coding tasks and reviews to the Cursor CLI.",
   "owner": {
     "name": "Tomas Grasl",
     "url": "https://www.tomasgrasl.cz/"

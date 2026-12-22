@@ -4,6 +4,29 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/)
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## 0.7.0 — safe argument passing, read-only reviews, honest job state
+
+### Security
+
+- **What you type after a slash command no longer passes through the shell.** Every command file ran `node … -- "$ARGUMENTS"`. Inside double quotes the shell still executes `$(…)` and backticks, expands `$VAR` and removes quotes, so a prompt such as ``fix `parseArgs` `` reached Cursor without the identifier, and pasted text could run commands on your machine. The command files now hand the text to the scripts on stdin through a quoted heredoc (new `--args-stdin` flag); the `cursor-runner` subagent and both review commands do the same. One limit remains and is documented in `SECURITY.md`: a line that is exactly `CURSOR_PLUGIN_CC_ARGS_EOF` ends the heredoc.
+- **Reviews no longer run with `--force`.** `/cursor:review`, `/cursor:adversarial-review` and the stop-time review gate were described as read-only but started `cursor-agent` with auto-approval of every write and command. They now run without `--force`, add `--mode ask` (Cursor's read-only mode) when the installed `cursor-agent --help` lists it, and compare the working tree (`git status`, file hashes, `HEAD`) before and after — any change marks the review `failed` and lists the files. `CURSOR_PLUGIN_CC_REVIEW_MODE=off|ask|plan` overrides the mode. The gate prompt now includes the working-tree diff, because a read-only reviewer may not be able to run git.
+
+### Fixed
+
+- **"Files touched" and the tool list work.** The parser expected a `name` field on `tool_call` events; `cursor-agent` nests the call under a key that names the tool (`tool_call.editToolCall.args.path`). No tool call was ever recognised: delegate reports listed no files, the read-only check of a review could not fire, and `/cursor:browser` reported runs full of `chrome-devtools` calls as having made none. Edits that failed are no longer counted and paths are shown relative to the repository.
+- **A stuck `cursor-agent` is really killed.** The SIGKILL that should follow SIGTERM after 5 s was guarded by a condition that is always false once SIGTERM is sent, so a process that ignored SIGTERM hung the command.
+- **A finished run is not recorded as failed.** When `cursor-agent` reported its result and then had to be stopped by the watchdog, the job was marked `failed` with "run was killed". Only a timeout before the result counts as a failure now.
+- **Dead jobs stop showing as `running`.** `/cursor:status`, `/cursor:result` and `/cursor:cancel` check whether a running job's process still exists and mark it `failed` if not. A background worker that crashes writes the reason to its job.
+- **Errors from `cursor-agent` are shown.** When a run fails, the tail of its stderr is printed and stored with the job — for example `Authentication required`, with a hint to run `cursor-agent login` — instead of only "(no final message captured)".
+- **`/cursor:setup` no longer says "Ready." when it is not.** It prints "Not ready" and exits 1 when the CLI is logged out or another check fails. The login check also read `Not logged in` as logged in when the CLI exited 0.
+
+### Changed
+
+- **Development files moved out of the plugin directory.** `package.json`, the lockfile, tests and tool configs now live at the repository root, and the manifest is at `plugins/cursor/.claude-plugin/plugin.json`. The installed plugin holds only what it runs, and Claude Code has no `package.json` to run `npm install` on. Contributors: run `npm install` and `npm test` from the repository root.
+- **Test fixtures use the real event shape** of `cursor-agent --output-format stream-json` (synthetic content).
+- **CI no longer runs on pushes and pull requests**; it is started by hand before a release. Run `npm test`, `npm run lint` and `npm run typecheck` locally.
+- The README no longer claims that branch protection enforces review on `main`, and counts eleven slash commands.
+
 ## 0.6.2 — cursor-agent on Windows, verbatim prompt bodies
 
 ### Fixed
@@ -49,7 +72,7 @@ Second port wave from upstream [`openai/codex-plugin-cc`](https://github.com/ope
 ### Added
 
 - **Stop review gate** (opt-in, per repo) — `/cursor:setup --enable-review-gate`. Before Claude Code ends a turn, the new `Stop` hook (`scripts/stop-review-gate-hook.mjs`) has a Cursor model review that turn's edits against `prompts/stop-review-gate.md`; the run must answer `ALLOW: …` or `BLOCK: …` on its first line, and a `BLOCK` keeps the turn going with the reason surfaced to Claude. Ported from `openai/codex-plugin-cc`'s stop-time review gate, with two hardening additions: `stop_hook_active` short-circuits so a block can never loop forever, and a missing/logged-out Cursor CLI degrades to a stderr note instead of blocking the session. Per-repo toggle persisted by the new `lib/config.mjs` (`<state-root>/config/<repo-hash>.json`).
-- **Structured review output** — review prompts now ask the model to append a fenced ```json verdict block (contract: `schemas/review-output.schema.json` — verdict, summary, findings with severity/file/line, next steps). When it parses (hand-rolled validation in `lib/review-output.mjs`, zero-deps), the data is stored on the job record as `review` and the raw JSON fence is stripped from the human-facing summary; `/cursor:result --json` exposes it. Reviews from models that ignore the instruction stay unstructured — parsing never fails a review.
+- **Structured review output** — review prompts now ask the model to append a fenced ```json verdict block (contract: `schemas/review-output.schema.json`— verdict, summary, findings with severity/file/line, next steps). When it parses (hand-rolled validation in`lib/review-output.mjs`, zero-deps), the data is stored on the job record as `review`and the raw JSON fence is stripped from the human-facing summary;`/cursor:result --json` exposes it. Reviews from models that ignore the instruction stay unstructured — parsing never fails a review.
 - **Prompt templates externalized** — the review prompt moved from a JS string array in `review.mjs` to `prompts/review.md` (`{{UPPER_SNAKE}}` placeholders, new `lib/prompts.mjs` loader/interpolator, blank-line collapse for empty optional blocks). Prompts are now reviewable as prose in PRs.
 - **Session lifecycle hooks** (`hooks/hooks.json` + `scripts/session-hook.mjs`), modelled on `openai/codex-plugin-cc`. **SessionStart** exports the Claude session id (and `CLAUDE_PLUGIN_DATA`) into the session env via `CLAUDE_ENV_FILE`, so every job records which session started it (`sessionId` on the job record, stamped in `createJob`). **SessionEnd** cancels the session's still-running jobs — a closed Claude session no longer leaves detached workers and `cursor-agent` running unattended. Jobs from other sessions or without a session stamp are never touched.
 - **`/cursor:status` scopes its default view to the current session.** The no-arg table now shows this session's jobs plus unattributed ones, with a hint line when rows are hidden; `--all` lifts both the session scope and the 10-row cap. New `lib/jobs.mjs#filterJobsForSession`.
