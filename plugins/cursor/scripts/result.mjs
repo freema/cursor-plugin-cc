@@ -2,7 +2,7 @@
 import { parseCommandArgv, withStdinArgs } from './lib/args.mjs';
 import { repoRoot } from './lib/git.mjs';
 import { jobNotFoundMessage } from './lib/hints.mjs';
-import { mostRecentFinishedJob, readJob } from './lib/jobs.mjs';
+import { mostRecentFinishedJob, readJob, reconcileDeadJobs } from './lib/jobs.mjs';
 
 function render(job) {
   const summary = typeof job.summary === 'string' ? job.summary : '';
@@ -39,6 +39,7 @@ function render(job) {
 export async function main(rawArgv) {
   const { positional, flags } = parseCommandArgv(rawArgv, ['json']);
   const root = await repoRoot(process.cwd());
+  reconcileDeadJobs(root);
   const id = positional[0];
   const job = id ? readJob(root, id) : mostRecentFinishedJob(root);
   if (!job) {

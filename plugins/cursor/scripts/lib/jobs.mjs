@@ -219,13 +219,70 @@ export function pruneOlderThanDays(repoPath, days = 30) {
   return removed;
 }
 
-function isProcessAlive(pid) {
+export function isProcessAlive(pid) {
+  if (!Number.isInteger(pid) || pid <= 0) return false;
   try {
     process.kill(pid, 0);
     return true;
-  } catch {
-    return false;
+  } catch (err) {
+    // EPERM: the process exists but belongs to someone else. Only ESRCH (and
+    // anything unexpected) means it is gone.
+    return /** @type {NodeJS.ErrnoException} */ (err)?.code === 'EPERM';
   }
+}
+
+/**
+ * Record that a job died with an error instead of finishing. Never throws:
+ * it runs in `catch` blocks of detached workers, where a second failure
+ * would only hide the first.
+ *
+ * @param {string} repoPath
+ * @param {string} id
+ * @param {unknown} err
+ */
+export function failJob(repoPath, id, err) {
+  const message = err instanceof Error ? err.message : String(err);
+  try {
+    const job = readJob(repoPath, id);
+    if (!job || job.status !== 'running') return;
+    updateJob(repoPath, id, {
+      status: 'failed',
+      finishedAt: new Date().toISOString(),
+      summary: `[plugin] The job stopped with an internal error before it finished: ${message}`,
+    });
+  } catch {
+    // noop
+  }
+}
+
+/**
+ * A job stays `running` on disk if its process was killed (machine restart,
+ * `kill -9`, closed terminal) before it could write its final state. Mark
+ * every such job as failed so status, cancel and result stop reporting work
+ * that nobody is doing any more.
+ *
+ * @param {string} repoPath
+ * @returns {string[]} ids of the jobs that were marked
+ */
+export function reconcileDeadJobs(repoPath) {
+  const marked = [];
+  for (const listed of listJobs(repoPath)) {
+    if (listed.status !== 'running' || typeof listed.pid !== 'number') continue;
+    if (isProcessAlive(listed.pid)) continue;
+    // The worker may have written its result between the listing and the
+    // liveness check — look again before overruling it.
+    const job = readJob(repoPath, listed.id);
+    if (!job || job.status !== 'running' || job.pid !== listed.pid) continue;
+    updateJob(repoPath, job.id, {
+      status: 'failed',
+      finishedAt: new Date().toISOString(),
+      summary:
+        (job.summary ? `${job.summary}\n\n` : '') +
+        `[plugin] The job's process (pid ${job.pid}) is no longer running and it never reported a result — it was killed or crashed. The raw log may hold partial output.`,
+    });
+    marked.push(job.id);
+  }
+  return marked;
 }
 
 /**

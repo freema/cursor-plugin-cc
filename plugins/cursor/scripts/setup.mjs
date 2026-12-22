@@ -254,9 +254,19 @@ async function baseCheck() {
     const jobs = checkJobsDir();
     lines.push(jobs.ok ? `- ✓ jobs dir writable: \`${jobs.detail}\`` : `- ✗ ${jobs.detail}`);
     lines.push('');
-    lines.push('Ready. Try `/cursor:delegate "write a short haiku about git"` to smoke-test.');
+    const ready = auth.loggedIn && scripts.ok && jobs.ok;
+    if (ready) {
+      lines.push('Ready. Try `/cursor:delegate "write a short haiku about git"` to smoke-test.');
+    } else {
+      lines.push('Not ready — fix the ✗ item(s) above, then re-run `/cursor:setup`.');
+      if (!auth.loggedIn) {
+        lines.push(
+          'Log in with `cursor-agent login` (it opens a browser, so run it in a terminal of your own).',
+        );
+      }
+    }
     process.stdout.write(lines.join('\n') + '\n');
-    return 0;
+    return ready ? 0 : 1;
   } catch (err) {
     lines.push(`- ✗ ${err instanceof Error ? err.message : String(err)}`);
     lines.push('');

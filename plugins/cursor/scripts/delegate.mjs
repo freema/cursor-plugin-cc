@@ -5,9 +5,11 @@ import { fileURLToPath } from 'node:url';
 import { collapsePromptArgv, parseArgv, parseTimeout, withStdinArgs } from './lib/args.mjs';
 import { resolveModel, runHeadless } from './lib/cursor.mjs';
 import { isGitRepo, repoRoot } from './lib/git.mjs';
+import { stderrNote } from './lib/hints.mjs';
 import { id as newId } from './lib/id.mjs';
 import {
   createJob,
+  failJob,
   pruneOlderThanDays,
   rawLogPath as rawLogPathFor,
   updateJob,
@@ -119,22 +121,22 @@ async function foreground(flags, prompt, jobId, root) {
   const chatId = extractChatId(result.events);
   const status = result.exitCode === 0 && summary.success && !result.killed ? 'done' : 'failed';
   const killedNote = result.killed
-    ? '\n\n[plugin post-flight]\nThe run was killed (timeout or watchdog) before finishing — output may be incomplete. Re-run with a larger `--timeout` if needed.'
+    ? '\n\n[plugin post-flight]\nThe run hit its timeout before reporting a result — output may be incomplete. Re-run with a larger `--timeout` if needed.'
     : '';
+  const errorNote = status === 'failed' ? stderrNote(result.stderr) : '';
 
   updateJob(root, jobId, {
     status,
     exitCode: result.exitCode,
     finishedAt: new Date().toISOString(),
-    summary: summary.summary + killedNote,
+    summary: summary.summary + killedNote + (errorNote ? `\n\n${errorNote}` : ''),
     filesTouched: summary.filesTouched,
     ...(chatId ? { cursorChatId: chatId } : {}),
   });
 
   process.stdout.write('\n---\n');
   process.stdout.write(`**Status:** ${status}\n`);
-  if (result.killed)
-    process.stdout.write('**⚠ Run was killed before finishing** (timeout/watchdog).\n');
+  if (result.killed) process.stdout.write('**⚠ Run hit its timeout before finishing.**\n');
   if (summary.filesTouched.length > 0) {
     process.stdout.write('**Files touched:**\n');
     for (const f of summary.filesTouched) process.stdout.write(`- ${f}\n`);
@@ -143,6 +145,7 @@ async function foreground(flags, prompt, jobId, root) {
     process.stdout.write('\n**Summary:**\n\n');
     process.stdout.write(summary.summary.trim() + '\n');
   }
+  if (errorNote) process.stdout.write(`\n${errorNote}\n`);
   if (chatId) {
     process.stdout.write(
       `\n**Cursor chat id:** \`${chatId}\` — resume with \`cursor-agent --resume=${chatId}\`.\n`,
@@ -175,45 +178,53 @@ function spawnBackground(jobId, argv, root, extraEnv = {}) {
 }
 
 async function runWorker(jobId, flags, prompt, root) {
-  const model = resolveModel(flags.model);
-  const logPath = rawLogPathFor(root, jobId);
-  updateJob(root, jobId, { pid: process.pid, model });
-  const resume = isResumeRequested(flags.resume, flags.fresh);
-  const resumeId = resume ? resumeChatId(flags.resume) : undefined;
-  const result = await runHeadless({
-    prompt,
-    model,
-    resumeChatId: resumeId,
-    resumeLatest: resume && !resumeId,
-    cloud: flags.cloud,
-    force: flags.force,
-    timeoutSec: flags.timeout,
-    logPath,
-    onEvent: (ev) => {
-      const chatId = ev.chat_id ?? ev.chatId ?? ev.session_id ?? ev.sessionId;
-      if (typeof chatId === 'string' && chatId.length > 0) {
-        try {
-          updateJob(root, jobId, { cursorChatId: chatId });
-        } catch {
-          // noop
+  try {
+    const model = resolveModel(flags.model);
+    const logPath = rawLogPathFor(root, jobId);
+    updateJob(root, jobId, { pid: process.pid, model });
+    const resume = isResumeRequested(flags.resume, flags.fresh);
+    const resumeId = resume ? resumeChatId(flags.resume) : undefined;
+    const result = await runHeadless({
+      prompt,
+      model,
+      resumeChatId: resumeId,
+      resumeLatest: resume && !resumeId,
+      cloud: flags.cloud,
+      force: flags.force,
+      timeoutSec: flags.timeout,
+      logPath,
+      onEvent: (ev) => {
+        const chatId = ev.chat_id ?? ev.chatId ?? ev.session_id ?? ev.sessionId;
+        if (typeof chatId === 'string' && chatId.length > 0) {
+          try {
+            updateJob(root, jobId, { cursorChatId: chatId });
+          } catch {
+            // noop
+          }
         }
-      }
-    },
-  });
-  const summary = summariseEvents(result.events);
-  const chatId = extractChatId(result.events);
-  const status = result.exitCode === 0 && summary.success && !result.killed ? 'done' : 'failed';
-  const killedNote = result.killed
-    ? '\n\n[plugin post-flight]\nThe run was killed (timeout or watchdog) before finishing — output may be incomplete.'
-    : '';
-  updateJob(root, jobId, {
-    status,
-    exitCode: result.exitCode,
-    finishedAt: new Date().toISOString(),
-    summary: summary.summary + killedNote,
-    filesTouched: summary.filesTouched,
-    ...(chatId ? { cursorChatId: chatId } : {}),
-  });
+      },
+    });
+    const summary = summariseEvents(result.events);
+    const chatId = extractChatId(result.events);
+    const status = result.exitCode === 0 && summary.success && !result.killed ? 'done' : 'failed';
+    const killedNote = result.killed
+      ? '\n\n[plugin post-flight]\nThe run hit its timeout before reporting a result — output may be incomplete.'
+      : '';
+    const errorNote = status === 'failed' ? stderrNote(result.stderr) : '';
+    updateJob(root, jobId, {
+      status,
+      exitCode: result.exitCode,
+      finishedAt: new Date().toISOString(),
+      summary: summary.summary + killedNote + (errorNote ? `\n\n${errorNote}` : ''),
+      filesTouched: summary.filesTouched,
+      ...(chatId ? { cursorChatId: chatId } : {}),
+    });
+  } catch (err) {
+    // Nobody is watching a detached worker: without this the job would stay
+    // `running` forever and the reason would be lost.
+    failJob(root, jobId, err);
+    throw err;
+  }
 }
 
 /**

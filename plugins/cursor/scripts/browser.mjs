@@ -2,6 +2,7 @@
 import { collapsePromptArgv, parseArgv, parseTimeout, withStdinArgs } from './lib/args.mjs';
 import { listConfiguredMcps, resolveModel, runHeadless } from './lib/cursor.mjs';
 import { isGitRepo, repoRoot } from './lib/git.mjs';
+import { stderrNote } from './lib/hints.mjs';
 import { id as newId } from './lib/id.mjs';
 import { createJob, rawLogPath as rawLogPathFor, updateJob } from './lib/jobs.mjs';
 import { ensureDir, jobsDir, logsDir } from './lib/paths.mjs';
@@ -254,8 +255,12 @@ export async function main(rawArgv) {
   if (result.killed) {
     status = 'failed';
     warnings.push(
-      'The run was killed (timeout or post-result watchdog) before it finished — this report may be incomplete. Re-run with a larger `--timeout` if the page is slow.',
+      'The run hit its timeout before it reported a result — this report may be incomplete. Re-run with a larger `--timeout` if the page is slow.',
     );
+  }
+  if (result.exitCode !== 0 || !summary.success) {
+    const note = stderrNote(result.stderr);
+    if (note) warnings.push(note);
   }
   if (!mcpUsed && hadBrowserTools) {
     status = 'failed';

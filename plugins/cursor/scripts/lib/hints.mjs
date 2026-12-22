@@ -22,3 +22,26 @@ export function jobNotFoundMessage(id) {
     `tracked jobs and copy the real ID.\n`
   );
 }
+
+/**
+ * What to show when a run failed and cursor-agent explained why on stderr.
+ * Without it a logged-out CLI or a rejected model id surfaces only as
+ * "(no final message captured)".
+ *
+ * @param {string|undefined} stderr  Tail of cursor-agent's stderr.
+ * @returns {string}  Empty when there is nothing to add.
+ */
+export function stderrNote(stderr) {
+  const text = String(stderr ?? '').trim();
+  if (!text) return '';
+  const lines = ['cursor-agent reported:', '', '```', text.replace(/```/g, "'''"), '```'];
+  if (
+    /authentication required|not logged in|not authenticated|unauthori[sz]ed|\blogin\b/i.test(text)
+  ) {
+    lines.push(
+      '',
+      'Cursor CLI is not logged in. Run `cursor-agent login` in a terminal, then try again.',
+    );
+  }
+  return lines.join('\n');
+}

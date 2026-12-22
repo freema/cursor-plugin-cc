@@ -2,7 +2,13 @@
 import { parseCommandArgv, withStdinArgs } from './lib/args.mjs';
 import { repoRoot } from './lib/git.mjs';
 import { jobNotFoundMessage } from './lib/hints.mjs';
-import { SESSION_ID_ENV, filterJobsForSession, listJobs, readJob } from './lib/jobs.mjs';
+import {
+  SESSION_ID_ENV,
+  filterJobsForSession,
+  listJobs,
+  readJob,
+  reconcileDeadJobs,
+} from './lib/jobs.mjs';
 import { mdCell } from './lib/md.mjs';
 
 function age(iso) {
@@ -80,6 +86,8 @@ export async function main(rawArgv) {
   const { positional, flags } = parseCommandArgv(rawArgv, ['all', 'json']);
   const asJson = Boolean(flags['json']);
   const root = await repoRoot(process.cwd());
+  // A job whose process died without a word must not be shown as running.
+  reconcileDeadJobs(root);
   const id = positional[0];
   if (id) {
     const job = readJob(root, id);

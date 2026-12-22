@@ -1,15 +1,19 @@
 import { spawn } from 'node:child_process';
 import { utimesSync } from 'node:fs';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { main as statusMain } from '../plugins/cursor/scripts/status.mjs';
 import {
   cancelJob,
   createJob,
+  failJob,
   findRunningJobs,
+  isProcessAlive,
   jobFilePath,
   listJobs,
   mostRecentFinishedJob,
   pruneOlderThanDays,
   readJob,
+  reconcileDeadJobs,
   updateJob,
 } from '../plugins/cursor/scripts/lib/jobs.mjs';
 import { isAlive, makeTempHome, waitForDeath } from './helpers.mjs';
@@ -147,5 +151,67 @@ describe('jobs registry', () => {
     updateJob(repo, 'done1', { status: 'done' });
     const res = await cancelJob(repo, 'done1');
     expect(res?.status).toBe('done');
+  });
+
+  /** A pid that certainly belongs to no process: a child that has exited. */
+  async function deadPid() {
+    const child = spawn(process.execPath, ['-e', ''], { stdio: 'ignore' });
+    const pid = child.pid;
+    await new Promise((r) => child.once('exit', r));
+    return /** @type {number} */ (pid);
+  }
+
+  it('isProcessAlive: own pid yes, exited child no, junk no', async () => {
+    expect(isProcessAlive(process.pid)).toBe(true);
+    expect(isProcessAlive(await deadPid())).toBe(false);
+    expect(isProcessAlive(-1)).toBe(false);
+  });
+
+  it('reconcileDeadJobs fails a running job whose process is gone, and only that one', async () => {
+    createJob({ id: 'dead', repoPath: repo, prompt: 'x', model: 'auto' });
+    updateJob(repo, 'dead', { pid: await deadPid() });
+    createJob({ id: 'live', repoPath: repo, prompt: 'x', model: 'auto' });
+    updateJob(repo, 'live', { pid: process.pid });
+    createJob({ id: 'nopid', repoPath: repo, prompt: 'x', model: 'auto' });
+    createJob({ id: 'done', repoPath: repo, prompt: 'x', model: 'auto' });
+    updateJob(repo, 'done', { pid: await deadPid(), status: 'done', summary: 'ok' });
+
+    expect(reconcileDeadJobs(repo)).toEqual(['dead']);
+    const dead = readJob(repo, 'dead');
+    expect(dead.status).toBe('failed');
+    expect(dead.finishedAt).toBeTruthy();
+    expect(dead.summary).toMatch(/no longer running/);
+    expect(readJob(repo, 'live').status).toBe('running');
+    expect(readJob(repo, 'nopid').status).toBe('running');
+    expect(readJob(repo, 'done').summary).toBe('ok');
+  });
+
+  it('failJob records the error and leaves finished jobs alone', () => {
+    createJob({ id: 'boom', repoPath: repo, prompt: 'x', model: 'auto' });
+    failJob(repo, 'boom', new Error('disk full'));
+    expect(readJob(repo, 'boom')).toMatchObject({ status: 'failed' });
+    expect(readJob(repo, 'boom').summary).toContain('disk full');
+
+    createJob({ id: 'fine', repoPath: repo, prompt: 'x', model: 'auto' });
+    updateJob(repo, 'fine', { status: 'done', summary: 'ok' });
+    failJob(repo, 'fine', new Error('late'));
+    expect(readJob(repo, 'fine')).toMatchObject({ status: 'done', summary: 'ok' });
+    expect(() => failJob(repo, 'missing', new Error('x'))).not.toThrow();
+  });
+
+  it('/cursor:status does not show a dead job as running', async () => {
+    const cwdSpy = vi.spyOn(process, 'cwd').mockReturnValue(repo);
+    const out = vi.spyOn(process.stdout, 'write').mockImplementation(() => true);
+    try {
+      createJob({ id: 'ghost', repoPath: repo, prompt: 'x', model: 'auto' });
+      updateJob(repo, 'ghost', { pid: await deadPid() });
+      expect(await statusMain(['--all'])).toBe(0);
+      const printed = out.mock.calls.map((c) => String(c[0])).join('');
+      expect(printed).toMatch(/`ghost` \| failed/);
+    } finally {
+      out.mockRestore();
+      cwdSpy.mockRestore();
+    }
+    expect(readJob(repo, 'ghost').status).toBe('failed');
   });
 });

@@ -284,6 +284,9 @@ export function buildArgs(opts) {
  * @property {boolean=} approveMcps
  * @property {string=} cwd
  * @property {number=} timeoutSec
+ * @property {number=} graceMs             How long to wait after `result` before
+ *                                         reaping, and between SIGTERM and
+ *                                         SIGKILL. Default 5000.
  * @property {string} logPath
  * @property {(ev: Record<string, unknown>) => void=} onEvent
  * @property {(line: string) => void=} onRaw
@@ -293,8 +296,43 @@ export function buildArgs(opts) {
  * @typedef {Object} DelegateResult
  * @property {number} exitCode
  * @property {Record<string, unknown>[]} events
- * @property {boolean} killed
+ * @property {boolean} killed   The timeout stopped the run before it reported a result.
+ * @property {boolean} reaped   The run had reported its result but did not exit, and was stopped.
+ * @property {string} stderr    Tail of what cursor-agent wrote to stderr.
  */
+
+const STDERR_TAIL_LINES = 20;
+const STDERR_TAIL_CHARS = 2000;
+
+/**
+ * SIGTERM now, SIGKILL after `graceMs` if the process is still there.
+ * `child.killed` only says that a signal was delivered, so it is true right
+ * after SIGTERM and cannot tell whether the process went away — `exitCode`
+ * and `signalCode` can.
+ *
+ * @param {import('node:child_process').ChildProcess} child
+ * @param {number} graceMs
+ */
+export function terminate(child, graceMs) {
+  const running = () => child.exitCode === null && child.signalCode === null;
+  if (!running()) return;
+  try {
+    child.kill('SIGTERM');
+  } catch {
+    // noop
+  }
+  const timer = setTimeout(() => {
+    if (!running()) return;
+    try {
+      child.kill('SIGKILL');
+    } catch {
+      // noop
+    }
+  }, graceMs);
+  // The process's own exit clears the wait; never hold the event loop for it.
+  timer.unref?.();
+  child.once('exit', () => clearTimeout(timer));
+}
 
 /**
  * @param {DelegateOpts} opts
@@ -334,7 +372,11 @@ export async function runHeadless(opts) {
   /** @type {Record<string, unknown>[]} */
   const events = [];
   let sawResult = false;
-  let killed = false;
+  let timedOut = false;
+  let reaped = false;
+  const graceMs = typeof opts.graceMs === 'number' && opts.graceMs >= 0 ? opts.graceMs : 5_000;
+  /** @type {string[]} */
+  const stderrTail = [];
 
   const stdoutLines = createInterface({ input: childStdout, crlfDelay: Infinity });
   stdoutLines.on('line', (line) => {
@@ -348,51 +390,30 @@ export async function runHeadless(opts) {
     // several `result` events, and re-arming would stack redundant timers.
     if (ev.type === 'result' && !sawResult) {
       sawResult = true;
-      setTimeout(() => {
-        if (!child.killed && child.exitCode === null) {
-          killed = true;
-          try {
-            child.kill('SIGTERM');
-          } catch {
-            // noop
-          }
-          setTimeout(() => {
-            if (!child.killed && child.exitCode === null) {
-              try {
-                child.kill('SIGKILL');
-              } catch {
-                // noop
-              }
-            }
-          }, 5_000);
-        }
-      }, 5_000);
+      // cursor-agent sometimes stays alive after its final `result`. The work
+      // is done at that point, so stopping it is housekeeping, not a failure.
+      const timer = setTimeout(() => {
+        if (child.exitCode !== null || child.signalCode !== null) return;
+        reaped = true;
+        terminate(child, graceMs);
+      }, graceMs);
+      child.once('exit', () => clearTimeout(timer));
     }
   });
 
   const stderrLines = createInterface({ input: childStderr, crlfDelay: Infinity });
   stderrLines.on('line', (line) => {
     logSafe(`# stderr: ${line}\n`);
+    if (line.trim().length === 0) return;
+    stderrTail.push(line);
+    if (stderrTail.length > STDERR_TAIL_LINES) stderrTail.shift();
   });
 
   let timeoutHandle;
   if (typeof opts.timeoutSec === 'number' && opts.timeoutSec > 0) {
     timeoutHandle = setTimeout(() => {
-      killed = true;
-      try {
-        child.kill('SIGTERM');
-      } catch {
-        // noop
-      }
-      setTimeout(() => {
-        if (!child.killed && child.exitCode === null) {
-          try {
-            child.kill('SIGKILL');
-          } catch {
-            // noop
-          }
-        }
-      }, 5_000);
+      timedOut = true;
+      terminate(child, graceMs);
     }, opts.timeoutSec * 1_000);
   }
 
@@ -421,7 +442,14 @@ export async function runHeadless(opts) {
       resolve();
     }
   });
-  return { exitCode, events, killed };
+  return {
+    exitCode,
+    events,
+    // A timeout that fires after the result arrived cuts nothing short.
+    killed: timedOut && !sawResult,
+    reaped: reaped || (timedOut && sawResult),
+    stderr: maskSecrets(stderrTail.join('\n')).slice(-STDERR_TAIL_CHARS),
+  };
 }
 
 /**
@@ -431,8 +459,14 @@ export async function authStatus() {
   try {
     const res = await runAgent(['status'], { timeoutMs: 5_000 });
     const text = `${res.stdout}\n${res.stderr}`.toLowerCase();
+    // "Not logged in" contains "logged in": rule the negatives out first.
+    const negative =
+      /\bnot\s+(logged|signed)\s+in\b|\b(not|un)\s*authenticated\b|\blogged\s+out\b|authentication required/.test(
+        text,
+      );
     const loggedIn =
       res.exitCode === 0 &&
+      !negative &&
       (text.includes('logged in') || text.includes('authenticated') || text.includes('signed in'));
     return {
       loggedIn,

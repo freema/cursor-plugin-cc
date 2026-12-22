@@ -5,9 +5,11 @@ import { fileURLToPath } from 'node:url';
 import { collapsePromptArgv, parseArgv, parseTimeout, withStdinArgs } from './lib/args.mjs';
 import { resolveModel, runHeadless } from './lib/cursor.mjs';
 import { collectReviewContext, isGitRepo, repoRoot } from './lib/git.mjs';
+import { stderrNote } from './lib/hints.mjs';
 import { id as newId } from './lib/id.mjs';
 import {
   createJob,
+  failJob,
   pruneOlderThanDays,
   rawLogPath as rawLogPathFor,
   updateJob,
@@ -114,7 +116,9 @@ async function runReview({ flags, context, jobId, root, onEvent }) {
   // (schemas/review-output.schema.json). When it parses, store the data on
   // the record and hide the raw fence from the human-facing summary.
   const structured = parseReviewOutput(summary.summary ?? '');
-  const displaySummary = structured.ok ? stripJsonBlock(summary.summary ?? '') : summary.summary;
+  const errorNote = status === 'failed' ? stderrNote(result.stderr) : '';
+  const reviewText = structured.ok ? stripJsonBlock(summary.summary ?? '') : summary.summary;
+  const displaySummary = errorNote ? `${reviewText}\n\n${errorNote}` : reviewText;
   updateJob(root, jobId, {
     status,
     exitCode: result.exitCode,
@@ -185,6 +189,16 @@ function spawnBackground(jobId, argv, root, extraEnv = {}) {
 }
 
 async function runWorker(jobId, flags, root) {
+  try {
+    await runWorkerReview(jobId, flags, root);
+  } catch (err) {
+    // A detached worker has no one to report to — leave the reason on the job.
+    failJob(root, jobId, err);
+    throw err;
+  }
+}
+
+async function runWorkerReview(jobId, flags, root) {
   const context = await collectReviewContext(root, { scope: flags.scope, base: flags.base });
   if (context.error || context.isEmpty) {
     updateJob(root, jobId, {

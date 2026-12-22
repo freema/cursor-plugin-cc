@@ -2,7 +2,7 @@
 import { parseCommandArgv, withStdinArgs } from './lib/args.mjs';
 import { repoRoot } from './lib/git.mjs';
 import { jobNotFoundMessage } from './lib/hints.mjs';
-import { cancelJob, findRunningJobs, readJob } from './lib/jobs.mjs';
+import { cancelJob, findRunningJobs, readJob, reconcileDeadJobs } from './lib/jobs.mjs';
 
 /**
  * @param {string[]} rawArgv
@@ -13,6 +13,8 @@ export async function main(rawArgv) {
   const root = await repoRoot(process.cwd());
   let id = positional[0];
   if (!id) {
+    // Jobs whose process is gone are not candidates for cancelling.
+    reconcileDeadJobs(root);
     const running = findRunningJobs(root);
     if (running.length === 0) {
       process.stdout.write('No running Cursor jobs to cancel.\n');

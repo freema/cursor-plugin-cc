@@ -4,14 +4,39 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 
 // `cursor-agent status` — auth check used by authStatus(). Controlled by
-// CURSOR_AGENT_STUB_AUTH: 'out' simulates a logged-out CLI.
+// CURSOR_AGENT_STUB_AUTH: 'out' simulates a logged-out CLI, 'out-exit0' one
+// that reports it with exit code 0.
 if (process.argv[2] === 'status') {
+  if (process.env.CURSOR_AGENT_STUB_AUTH === 'out-exit0') {
+    process.stdout.write('\n ✗ Not logged in\n');
+    process.exit(0);
+  }
   if (process.env.CURSOR_AGENT_STUB_AUTH === 'out') {
     process.stdout.write('Not logged in\n');
     process.exit(1);
   }
   process.stdout.write('Logged in as test-stub\n');
   process.exit(0);
+}
+
+// `cursor-agent --help` — the plugin reads it to learn which flags this build
+// has. CURSOR_AGENT_STUB_HELP replaces the text (e.g. an older build's help).
+if (process.argv[2] === '--help') {
+  process.stdout.write(
+    process.env.CURSOR_AGENT_STUB_HELP ??
+      'Options:\n  --mode <mode>  (choices: "plan", "ask")\n  --sandbox <mode>\n  -f, --force\n',
+  );
+  process.exit(0);
+}
+
+// CURSOR_AGENT_STUB_ARGS_OUT lets tests assert the flags a run was started with.
+if (process.env.CURSOR_AGENT_STUB_ARGS_OUT) {
+  writeFileSync(process.env.CURSOR_AGENT_STUB_ARGS_OUT, JSON.stringify(process.argv.slice(2)));
+}
+
+// A process that will not go away on SIGTERM, to exercise the SIGKILL path.
+if (process.env.CURSOR_AGENT_STUB_IGNORE_TERM === '1') {
+  process.on('SIGTERM', () => {});
 }
 
 // Like the real cursor-agent in print mode, the prompt arrives on stdin.
@@ -24,6 +49,17 @@ try {
 }
 if (process.env.CURSOR_AGENT_STUB_PROMPT_OUT) {
   writeFileSync(process.env.CURSOR_AGENT_STUB_PROMPT_OUT, prompt);
+}
+
+// A run that dies before producing any event, the way a logged-out CLI does.
+if (process.env.CURSOR_AGENT_STUB_STDERR) {
+  process.stderr.write(process.env.CURSOR_AGENT_STUB_STDERR + '\n');
+  process.exit(Number(process.env.CURSOR_AGENT_STUB_EXIT ?? 1));
+}
+
+// A "reviewer" that writes into the working tree although it was told not to.
+if (process.env.CURSOR_AGENT_STUB_TOUCH) {
+  writeFileSync(process.env.CURSOR_AGENT_STUB_TOUCH, 'written by the stub\n');
 }
 
 const fixture = process.env.CURSOR_AGENT_STUB_FIXTURE;

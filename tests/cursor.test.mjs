@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs';
+import { readFileSync, writeFileSync } from 'node:fs';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { buildArgs, resolveModel, runHeadless } from '../plugins/cursor/scripts/lib/cursor.mjs';
 import { extractChatId, summariseEvents } from '../plugins/cursor/scripts/lib/parse.mjs';
@@ -154,5 +154,82 @@ describe('runHeadless against stub binary', () => {
     } finally {
       delete process.env.CURSOR_AGENT_STUB_PROMPT_OUT;
     }
+  });
+});
+
+describe.skipIf(process.platform === 'win32')('runHeadless process lifecycle', () => {
+  let tmp;
+  const STUB_ENV = [
+    'CURSOR_AGENT_BIN',
+    'CURSOR_AGENT_STUB_FIXTURE',
+    'CURSOR_AGENT_STUB_HANG',
+    'CURSOR_AGENT_STUB_IGNORE_TERM',
+    'CURSOR_AGENT_STUB_STDERR',
+  ];
+  const saved = {};
+
+  beforeEach(() => {
+    tmp = makeTempHome();
+    for (const k of STUB_ENV) saved[k] = process.env[k];
+    process.env.CURSOR_AGENT_BIN = STUB_BIN;
+    process.env.CURSOR_AGENT_STUB_FIXTURE = HAPPY_FIXTURE;
+  });
+
+  afterEach(() => {
+    for (const k of STUB_ENV) {
+      if (saved[k] === undefined) delete process.env[k];
+      else process.env[k] = saved[k];
+    }
+    tmp.cleanup();
+  });
+
+  const run = (extra = {}) =>
+    runHeadless({
+      prompt: 'hi',
+      model: 'auto',
+      logPath: `${tmp.dir}/run.ndjson`,
+      graceMs: 150,
+      ...extra,
+    });
+
+  it('a run that reported its result but will not exit is reaped, not failed', async () => {
+    process.env.CURSOR_AGENT_STUB_HANG = '1';
+    const result = await run({ timeoutSec: 30 });
+    expect(result.exitCode).toBe(0);
+    expect(result.reaped).toBe(true);
+    expect(result.killed).toBe(false);
+    expect(summariseEvents(result.events).success).toBe(true);
+  });
+
+  it('escalates to SIGKILL when the process ignores SIGTERM', async () => {
+    process.env.CURSOR_AGENT_STUB_HANG = '1';
+    process.env.CURSOR_AGENT_STUB_IGNORE_TERM = '1';
+    const started = Date.now();
+    // Without the SIGKILL this never resolves: the stub outlives SIGTERM.
+    const result = await run({ timeoutSec: 30 });
+    expect(Date.now() - started).toBeLessThan(5_000);
+    expect(result.reaped).toBe(true);
+    expect(result.exitCode).toBe(0);
+  });
+
+  it('a timeout before any result marks the run as killed', async () => {
+    const noResult = `${tmp.dir}/no-result.ndjson`;
+    writeFileSync(noResult, '{"type":"system","subtype":"init","session_id":"chat_x"}\n');
+    process.env.CURSOR_AGENT_STUB_FIXTURE = noResult;
+    process.env.CURSOR_AGENT_STUB_HANG = '1';
+    process.env.CURSOR_AGENT_STUB_IGNORE_TERM = '1';
+    const result = await run({ timeoutSec: 0.3 });
+    expect(result.killed).toBe(true);
+    expect(result.reaped).toBe(false);
+    expect(result.exitCode).not.toBe(0);
+  });
+
+  it('returns what cursor-agent wrote to stderr', async () => {
+    process.env.CURSOR_AGENT_STUB_STDERR =
+      'Error: Authentication required. Run `cursor-agent login`.';
+    const result = await run({ timeoutSec: 10 });
+    expect(result.exitCode).toBe(1);
+    expect(result.events).toEqual([]);
+    expect(result.stderr).toContain('Authentication required');
   });
 });
