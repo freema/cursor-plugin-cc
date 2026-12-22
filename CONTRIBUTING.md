@@ -16,7 +16,7 @@ npm test
 npm run lint
 ```
 
-The dev tooling needs Node 20 or newer (vitest 4). The plugin itself supports Node ≥ 18.18, so keep `scripts/` free of APIs newer than that; CI loads every script on 18.18.
+The dev tooling needs Node 20 or newer (vitest 4). The plugin itself supports Node ≥ 18.18, so keep `scripts/` free of APIs newer than that; the manually started CI run loads every script on 18.18.
 
 No build, no bundler. `scripts/*.mjs` runs directly via `node`. If `node_modules/` needed in the install step surprised you, that is only for running tests and the formatter; the shipped plugin itself needs zero dependencies.
 
@@ -47,9 +47,9 @@ One short subject line, imperative mood, optional body explaining the **why**.
 
 1. Push your branch.
 2. Open a PR against `main`. The PR template asks for a summary and a test plan — fill both.
-3. CI runs the test matrix (Node 20 / 22 × Ubuntu / macOS), a runtime smoke check on Node 18.18, and the Windows launch tests. All must pass.
+3. Run `npm test`, `npm run lint` and `npm run typecheck` locally and say in the PR that they pass. CI does not run on pushes or pull requests; a maintainer starts it by hand before a release (test matrix on Node 20 / 22 × Ubuntu / macOS, a runtime smoke check on Node 18.18, and the Windows launch tests).
 4. The maintainer reviews, suggests changes, or merges. **Squash merge** is the default.
-5. No direct pushes to `main` — branch protection enforces PR review.
+5. No direct pushes to `main` — changes go through a pull request. This is a convention; the branch is not protected.
 
 ## How to add a new slash command
 

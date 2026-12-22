@@ -492,7 +492,7 @@ This re-opens the same Cursor session without going through Claude Code — hand
 
 ## FAQ
 
-**Does it need a special Node version?** Yes — ≥ 18.18. CI runs the full test suite on Node 20 and 22 (Linux and macOS) and a runtime smoke check on 18.18.
+**Does it need a special Node version?** Yes — ≥ 18.18. The test suite is run on Node 20 and 22 (Linux and macOS), with a runtime smoke check on 18.18, before a release.
 
 **Does it use my existing Cursor auth?** Yes. The plugin shells out to your already-installed `cursor-agent`, which uses whatever session `cursor-agent login` set up (or `CURSOR_API_KEY` if you prefer).
 

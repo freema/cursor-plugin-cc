@@ -1,10 +1,11 @@
 name: CI
 
+# Started by hand only (Actions tab → CI → Run workflow, or `gh workflow run ci.yml`).
+# It does not run on pushes or pull requests: tests, lint and the type check
+# are run locally before a change is pushed. One run is six jobs (three on
+# Ubuntu, two on macOS, one on Windows).
 on:
-  push:
-    branches: [main]
-  pull_request:
-    branches: [main]
+  workflow_dispatch:
 
 jobs:
   test:

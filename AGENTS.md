@@ -34,7 +34,7 @@ Plus a **Constraints** block that forbids: touching files outside the list, rena
 2. The plugin itself lives in `plugins/cursor/`; the dev toolchain (`package.json`, lockfile, tests, lint and type configs) lives at the repository root so that nothing in the installed plugin directory makes Claude Code run `npm install`. `npm install` at the repository root installs dev deps (vitest, eslint, prettier, typescript — dev-time only; they need Node 20+, while the shipped scripts must keep running on Node 18.18).
 3. Run tests: `npm test`. Run lint: `npm run lint`. Run types: `npm run typecheck`. All three must be green before committing.
 4. Commit messages in conventional style (`type(scope): subject`).
-5. Open a PR against `main` with a summary + test plan. CI must pass: the suite on Node 20 / 22 × Ubuntu / macOS, a runtime smoke check on Node 18.18, and the Windows launch tests.
+5. Open a PR against `main` with a summary + test plan. Tests, lint and the type check must pass locally first — CI does not run on pushes or pull requests and is started by hand before a release. Never push or open a PR just to see whether CI passes, and never start a workflow run yourself.
 6. Squash-merge only.
 
 ## Guardrails for automated edits
