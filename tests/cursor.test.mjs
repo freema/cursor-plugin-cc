@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { buildArgs, resolveModel, runHeadless } from '../scripts/lib/cursor.mjs';
-import { extractChatId, summariseEvents } from '../scripts/lib/parse.mjs';
+import { buildArgs, resolveModel, runHeadless } from '../plugins/cursor/scripts/lib/cursor.mjs';
+import { extractChatId, summariseEvents } from '../plugins/cursor/scripts/lib/parse.mjs';
 import { HAPPY_FIXTURE, STUB_BIN, makeTempHome } from './helpers.mjs';
 
 describe('buildArgs', () => {

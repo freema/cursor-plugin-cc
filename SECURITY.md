@@ -25,5 +25,5 @@ This plugin is not a sandbox. If you need stronger isolation, use `cursor-agent 
 ## Supply-chain stance
 
 - **Zero runtime dependencies.** `/plugin install` unpacks only what git ships — no `npm install` runs in the user's plugin cache. This is a deliberate choice to keep the supply-chain surface at zero (see `AGENTS.md`).
-- Dev dependencies (`vitest`, `eslint`, `prettier`, `@eslint/js`) run only on the maintainer's machine and in CI. They are pinned in `plugins/cursor/package-lock.json` and upgraded manually, not by Dependabot.
+- Dev dependencies (`vitest`, `eslint`, `prettier`, `@eslint/js`) run only on the maintainer's machine and in CI. They live at the repository root, outside the plugin directory that Claude Code installs, and are pinned in `package-lock.json` and upgraded manually, not by Dependabot.
 - No `postinstall` scripts, no `prepare` hook, no `preinstall` — nothing runs when the plugin is installed into a user's Claude Code cache.

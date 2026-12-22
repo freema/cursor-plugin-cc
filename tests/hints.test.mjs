@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { jobNotFoundMessage } from '../scripts/lib/hints.mjs';
+import { jobNotFoundMessage } from '../plugins/cursor/scripts/lib/hints.mjs';
 
 describe('jobNotFoundMessage', () => {
   it('names the missing id and ends with a newline', () => {

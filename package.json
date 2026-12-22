@@ -1,6 +1,7 @@
 {
   "name": "cursor-plugin-cc",
   "version": "0.6.2",
+  "private": true,
   "description": "Use Cursor CLI from Claude Code to delegate coding tasks to Composer and other Cursor models.",
   "type": "module",
   "license": "MIT",
@@ -27,29 +28,22 @@
   "engines": {
     "node": ">=18.18"
   },
-  "files": [
-    "plugin.json",
-    "scripts",
-    "commands",
-    "agents",
-    "skills"
-  ],
   "scripts": {
     "test": "vitest run",
     "test:watch": "vitest",
     "test:coverage": "vitest run --coverage",
-    "lint": "prettier --check . && eslint .",
+    "lint": "prettier --check plugins/cursor tests eslint.config.js vitest.config.mjs tsconfig.check.json package.json && eslint .",
     "typecheck": "tsc -p tsconfig.check.json",
-    "format": "prettier --write .",
-    "delegate": "node scripts/delegate.mjs",
-    "status": "node scripts/status.mjs",
-    "result": "node scripts/result.mjs",
-    "cancel": "node scripts/cancel.mjs",
-    "resume": "node scripts/resume.mjs",
-    "sessions": "node scripts/sessions.mjs",
-    "setup": "node scripts/setup.mjs",
-    "browser": "node scripts/browser.mjs",
-    "review": "node scripts/review.mjs"
+    "format": "prettier --write plugins/cursor tests eslint.config.js vitest.config.mjs tsconfig.check.json package.json",
+    "delegate": "node plugins/cursor/scripts/delegate.mjs",
+    "status": "node plugins/cursor/scripts/status.mjs",
+    "result": "node plugins/cursor/scripts/result.mjs",
+    "cancel": "node plugins/cursor/scripts/cancel.mjs",
+    "resume": "node plugins/cursor/scripts/resume.mjs",
+    "sessions": "node plugins/cursor/scripts/sessions.mjs",
+    "setup": "node plugins/cursor/scripts/setup.mjs",
+    "browser": "node plugins/cursor/scripts/browser.mjs",
+    "review": "node plugins/cursor/scripts/review.mjs"
   },
   "devDependencies": {
     "@eslint/js": "^9.16.0",

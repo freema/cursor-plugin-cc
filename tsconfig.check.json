@@ -12,5 +12,5 @@
     "skipLibCheck": true,
     "types": ["node"]
   },
-  "include": ["scripts/lib/*.mjs"]
+  "include": ["plugins/cursor/scripts/lib/*.mjs"]
 }

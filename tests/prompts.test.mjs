@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { interpolateTemplate, loadPromptTemplate } from '../scripts/lib/prompts.mjs';
+import { interpolateTemplate, loadPromptTemplate } from '../plugins/cursor/scripts/lib/prompts.mjs';
 
 describe('prompts', () => {
   it('interpolates known keys and blanks unknown ones', () => {

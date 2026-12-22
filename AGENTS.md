@@ -31,7 +31,7 @@ Plus a **Constraints** block that forbids: touching files outside the list, rena
 ## How to make a change
 
 1. Branch named `feat/…`, `fix/…`, `refactor/…`, or `docs/…`.
-2. Work inside `plugins/cursor/`. `cd plugins/cursor && npm install` installs dev deps (vitest, eslint, prettier, typescript — dev-time only; they need Node 20+, while the shipped scripts must keep running on Node 18.18).
+2. The plugin itself lives in `plugins/cursor/`; the dev toolchain (`package.json`, lockfile, tests, lint and type configs) lives at the repository root so that nothing in the installed plugin directory makes Claude Code run `npm install`. `npm install` at the repository root installs dev deps (vitest, eslint, prettier, typescript — dev-time only; they need Node 20+, while the shipped scripts must keep running on Node 18.18).
 3. Run tests: `npm test`. Run lint: `npm run lint`. Run types: `npm run typecheck`. All three must be green before committing.
 4. Commit messages in conventional style (`type(scope): subject`).
 5. Open a PR against `main` with a summary + test plan. CI must pass: the suite on Node 20 / 22 × Ubuntu / macOS, a runtime smoke check on Node 18.18, and the Windows launch tests.
@@ -54,7 +54,8 @@ Plus a **Constraints** block that forbids: touching files outside the list, rena
 - `plugins/cursor/commands/*.md` — slash command wrappers.
 - `plugins/cursor/agents/cursor-runner.md` — the handoff subagent prompt.
 - `plugins/cursor/skills/composer-prompting/` — Cursor prompt-shaping guidance the `cursor-runner` subagent references via its `skills:` frontmatter. `SKILL.md` is the always-loaded spine; the detailed material lives in `references/*.md` (prompt anatomy, model selection, anti-patterns), loaded on demand.
-- `plugins/cursor/tests/*.test.mjs` — vitest specs + fixtures.
+- `tests/*.test.mjs` — vitest specs + fixtures (repository root, not shipped with the plugin).
+- `plugins/cursor/.claude-plugin/plugin.json` — the plugin manifest.
 - `.claude-plugin/marketplace.json` — what Claude Code's `/plugin install` reads.
 
 If you are about to add a file outside these paths, justify it in the PR description.

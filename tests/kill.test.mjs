@@ -1,6 +1,6 @@
 import { spawn } from 'node:child_process';
 import { describe, expect, it } from 'vitest';
-import { killTree } from '../scripts/lib/kill.mjs';
+import { killTree } from '../plugins/cursor/scripts/lib/kill.mjs';
 import { isAlive, waitForDeath } from './helpers.mjs';
 
 describe('killTree', () => {

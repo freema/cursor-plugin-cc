@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { configPath, getConfig, setConfigValue } from '../scripts/lib/config.mjs';
+import { configPath, getConfig, setConfigValue } from '../plugins/cursor/scripts/lib/config.mjs';
 import { makeTempHome } from './helpers.mjs';
 
 describe('config', () => {

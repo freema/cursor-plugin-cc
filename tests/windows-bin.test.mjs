@@ -5,8 +5,8 @@ import {
   resolveWindowsInstall,
   resolveWindowsPath,
   sortVersionDirs,
-} from '../scripts/lib/cursor.mjs';
-import { run } from '../scripts/lib/run.mjs';
+} from '../plugins/cursor/scripts/lib/cursor.mjs';
+import { run } from '../plugins/cursor/scripts/lib/run.mjs';
 import { makeTempHome } from './helpers.mjs';
 
 // Layout written by the official Windows installer (cursor.com/install?win32=true):
@@ -188,7 +188,7 @@ describe.runIf(process.platform === 'win32')('Windows cursor-agent launch (#27)'
   });
 
   async function freshCursorModule() {
-    return import('../scripts/lib/cursor.mjs');
+    return import('../plugins/cursor/scripts/lib/cursor.mjs');
   }
 
   it('cannot spawn the .cmd shim without a shell — the original failure', async () => {

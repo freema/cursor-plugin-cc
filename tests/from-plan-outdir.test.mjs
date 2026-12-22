@@ -1,7 +1,12 @@
 import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { DEFAULT_TASKS_DIR, main, referenceFor, resolveTasksDir } from '../scripts/from-plan.mjs';
+import {
+  DEFAULT_TASKS_DIR,
+  main,
+  referenceFor,
+  resolveTasksDir,
+} from '../plugins/cursor/scripts/from-plan.mjs';
 import { makeTempHome } from './helpers.mjs';
 
 const PRP = `# PRP: Dark Mode Toggle

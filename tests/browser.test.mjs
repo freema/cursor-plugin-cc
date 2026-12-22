@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { main as browserMain } from '../scripts/browser.mjs';
-import { listJobs } from '../scripts/lib/jobs.mjs';
+import { main as browserMain } from '../plugins/cursor/scripts/browser.mjs';
+import { listJobs } from '../plugins/cursor/scripts/lib/jobs.mjs';
 import {
   BROWSER_FALLBACK_FIXTURE,
   BROWSER_HAPPY_FIXTURE,

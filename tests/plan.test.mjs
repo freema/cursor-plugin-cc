@@ -9,7 +9,7 @@ import {
   resolvePlanPath,
   slugify,
   splitSections,
-} from '../scripts/lib/plan.mjs';
+} from '../plugins/cursor/scripts/lib/plan.mjs';
 import { makeTempHome } from './helpers.mjs';
 
 const SAMPLE = `# Refactor: zero-deps + .mjs (match codex-plugin-cc pattern)

@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { setConfigValue } from '../scripts/lib/config.mjs';
-import { handleStop, parseGateOutput } from '../scripts/stop-review-gate-hook.mjs';
+import { setConfigValue } from '../plugins/cursor/scripts/lib/config.mjs';
+import { handleStop, parseGateOutput } from '../plugins/cursor/scripts/stop-review-gate-hook.mjs';
 import { STUB_BIN, makeTempHome } from './helpers.mjs';
 
 const GATE_ALLOW_FIXTURE = new URL('./fixtures/cursor-events/gate-allow.ndjson', import.meta.url)

@@ -11,7 +11,7 @@ import {
   pruneOlderThanDays,
   readJob,
   updateJob,
-} from '../scripts/lib/jobs.mjs';
+} from '../plugins/cursor/scripts/lib/jobs.mjs';
 import { isAlive, makeTempHome, waitForDeath } from './helpers.mjs';
 
 describe('jobs registry', () => {

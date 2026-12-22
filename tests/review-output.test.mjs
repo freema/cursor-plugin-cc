@@ -3,7 +3,7 @@ import {
   extractJsonBlock,
   parseReviewOutput,
   stripJsonBlock,
-} from '../scripts/lib/review-output.mjs';
+} from '../plugins/cursor/scripts/lib/review-output.mjs';
 
 const GOOD = {
   verdict: 'approve-with-nits',

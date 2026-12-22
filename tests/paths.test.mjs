@@ -1,7 +1,7 @@
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { pluginHome, repoHash, jobsDir } from '../scripts/lib/paths.mjs';
+import { pluginHome, repoHash, jobsDir } from '../plugins/cursor/scripts/lib/paths.mjs';
 import { makeTempHome } from './helpers.mjs';
 
 describe('paths', () => {

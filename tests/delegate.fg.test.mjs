@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { main as delegateMain } from '../scripts/delegate.mjs';
-import { listJobs } from '../scripts/lib/jobs.mjs';
-import { main as resumeMain } from '../scripts/resume.mjs';
+import { main as delegateMain } from '../plugins/cursor/scripts/delegate.mjs';
+import { listJobs } from '../plugins/cursor/scripts/lib/jobs.mjs';
+import { main as resumeMain } from '../plugins/cursor/scripts/resume.mjs';
 import { HAPPY_FIXTURE, STUB_BIN, makeTempHome } from './helpers.mjs';
 
 describe('delegate foreground', () => {

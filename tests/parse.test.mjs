@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { extractChatId, parseLine, summariseEvents } from '../scripts/lib/parse.mjs';
+import { extractChatId, parseLine, summariseEvents } from '../plugins/cursor/scripts/lib/parse.mjs';
 import { FAILURE_FIXTURE, HAPPY_FIXTURE } from './helpers.mjs';
 
 function loadFixture(path) {

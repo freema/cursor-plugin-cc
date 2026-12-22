@@ -10,7 +10,7 @@ Read [`AGENTS.md`](./AGENTS.md) at the repo root — it spells out the hard rule
 
 ```bash
 git clone https://github.com/freema/cursor-plugin-cc
-cd cursor-plugin-cc/plugins/cursor
+cd cursor-plugin-cc
 npm install    # installs only dev deps: vitest, eslint, prettier, @eslint/js
 npm test
 npm run lint
@@ -69,12 +69,12 @@ The plugin has a consistent recipe. Follow it exactly for any new command — re
    - Frontmatter: `description`, `argument-hint`, `allowed-tools: Bash(node:*)`.
    - Body: `!` + a single line `` `node "${CLAUDE_PLUGIN_ROOT}/scripts/<cmd>.mjs" -- "$ARGUMENTS"` `` (quotes around `$ARGUMENTS` are mandatory — zsh will glob otherwise).
    - Add a one-paragraph note telling Claude Code how to render the output (usually "verbatim, do not paraphrase").
-4. **Write `plugins/cursor/tests/<cmd>.test.mjs`.**
+4. **Write `tests/<cmd>.test.mjs`.**
    - Import `main` from `../scripts/<cmd>.mjs`.
    - Use the stub `cursor-agent` binary (`tests/fixtures/cursor-agent-stub.mjs`) via `CURSOR_AGENT_BIN` env and a fixture NDJSON.
    - Spy on `process.stdout.write` and `process.stderr.write` to assert output without polluting the test runner.
    - Cover: happy path, bad input (exit 2), empty env (graceful degradation).
-5. **Update `plugins/cursor/package.json`'s `scripts`** with a `"<cmd>": "node scripts/<cmd>.mjs"` alias so maintainers can run it via `npm run <cmd>`.
+5. **Update the root `package.json`'s `scripts`** with a `"<cmd>": "node plugins/cursor/scripts/<cmd>.mjs"` alias so maintainers can run it via `npm run <cmd>`.
 6. **Update the README:**
    - Add it to the "What you get" bullet list at the top.
    - Add a `### /cursor:<cmd>` subsection under **Usage** explaining flags + 2 example invocations.
@@ -111,7 +111,7 @@ Use the GitHub issue template. Include:
 Maintainer-only, reference:
 
 1. Ensure `CHANGELOG.md` has a `## x.y.z — …` section with Added/Changed/Fixed bullets moved out of `## Unreleased`.
-2. Bump `version` in `plugins/cursor/package.json` and `plugins/cursor/plugin.json` to match.
+2. Bump `version` in `package.json` (and `package-lock.json`) and `plugins/cursor/.claude-plugin/plugin.json` to match.
 3. Merge a `release/x.y.z` branch to `main` via PR.
 4. `git tag -a vX.Y.Z -m "vX.Y.Z — headline"` + `git push origin vX.Y.Z`.
 5. `gh release create vX.Y.Z --title "vX.Y.Z — headline" --notes-file <release-notes.md>`.

@@ -8,7 +8,7 @@ export default defineConfig({
     coverage: {
       provider: 'v8',
       reporter: ['text', 'html'],
-      include: ['scripts/lib/**/*.mjs'],
+      include: ['plugins/cursor/scripts/lib/**/*.mjs'],
       thresholds: {
         lines: 80,
         functions: 75,

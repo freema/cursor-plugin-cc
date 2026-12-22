@@ -5,7 +5,7 @@ import {
   parseArgv,
   splitArgString,
   splitLeadingFlags,
-} from '../scripts/lib/args.mjs';
+} from '../plugins/cursor/scripts/lib/args.mjs';
 
 describe('splitArgString', () => {
   it('splits on whitespace', () => {

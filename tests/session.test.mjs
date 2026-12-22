@@ -9,8 +9,8 @@ import {
   listJobs,
   readJob,
   updateJob,
-} from '../scripts/lib/jobs.mjs';
-import { handleSessionEnd, handleSessionStart } from '../scripts/session-hook.mjs';
+} from '../plugins/cursor/scripts/lib/jobs.mjs';
+import { handleSessionEnd, handleSessionStart } from '../plugins/cursor/scripts/session-hook.mjs';
 import { isAlive, makeTempHome, waitForDeath } from './helpers.mjs';
 
 describe('session lifecycle', () => {

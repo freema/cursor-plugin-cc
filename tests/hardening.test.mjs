@@ -5,13 +5,23 @@ import {
   parseArgv,
   parseTimeout,
   splitArgString,
-} from '../scripts/lib/args.mjs';
-import { id } from '../scripts/lib/id.mjs';
-import { createJob, jobFilePath, listJobs, readJob, updateJob } from '../scripts/lib/jobs.mjs';
-import { mdCell } from '../scripts/lib/md.mjs';
-import { repoHash } from '../scripts/lib/paths.mjs';
-import { pickText, summariseEvents } from '../scripts/lib/parse.mjs';
-import { pickSection, resolvePlanPath, splitSections } from '../scripts/lib/plan.mjs';
+} from '../plugins/cursor/scripts/lib/args.mjs';
+import { id } from '../plugins/cursor/scripts/lib/id.mjs';
+import {
+  createJob,
+  jobFilePath,
+  listJobs,
+  readJob,
+  updateJob,
+} from '../plugins/cursor/scripts/lib/jobs.mjs';
+import { mdCell } from '../plugins/cursor/scripts/lib/md.mjs';
+import { repoHash } from '../plugins/cursor/scripts/lib/paths.mjs';
+import { pickText, summariseEvents } from '../plugins/cursor/scripts/lib/parse.mjs';
+import {
+  pickSection,
+  resolvePlanPath,
+  splitSections,
+} from '../plugins/cursor/scripts/lib/plan.mjs';
 import { makeTempHome } from './helpers.mjs';
 
 describe('args hardening', () => {
@@ -215,7 +225,7 @@ describe('status renders a prompt-less job without crashing', () => {
   });
 
   it('exits 0 with a corrupted record in the list', async () => {
-    const { main: statusMain } = await import('../scripts/status.mjs');
+    const { main: statusMain } = await import('../plugins/cursor/scripts/status.mjs');
     createJob({ id: 'good', repoPath: tmp.dir, prompt: 'fine', model: 'auto' });
     writeFileSync(
       jobFilePath(tmp.dir, 'bad'),

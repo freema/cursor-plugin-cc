@@ -2,7 +2,7 @@ import { symlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { invokedAsScript } from '../scripts/lib/invoked.mjs';
+import { invokedAsScript } from '../plugins/cursor/scripts/lib/invoked.mjs';
 import { makeTempHome } from './helpers.mjs';
 
 describe('invokedAsScript', () => {

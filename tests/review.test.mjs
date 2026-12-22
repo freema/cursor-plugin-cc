@@ -2,8 +2,8 @@ import { execFileSync } from 'node:child_process';
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { main as reviewMain, buildReviewPrompt } from '../scripts/review.mjs';
-import { listJobs } from '../scripts/lib/jobs.mjs';
+import { main as reviewMain, buildReviewPrompt } from '../plugins/cursor/scripts/review.mjs';
+import { listJobs } from '../plugins/cursor/scripts/lib/jobs.mjs';
 import {
   REVIEW_HAPPY_FIXTURE,
   REVIEW_VIOLATION_FIXTURE,
