@@ -141,7 +141,7 @@ Short answer: **Composer is genuinely good at most day-to-day coding work** — 
 
 Cursor CLI has its own plan mode and it is fine, but execution is where Cursor really shines: file edits, applying diffs, crunching through a well-scoped task list in force mode. Cursor 2 and the Composer models are heavily tuned for exactly that CLI use-case. (The same is true of Codex and GPT on OpenAI's side, which is why [`openai/codex-plugin-cc`](https://github.com/openai/codex-plugin-cc) exists — and which is what I borrowed from heavily when building this plugin. Credit where due.)
 
-So: Claude plans, Cursor writes, Claude reviews, repeat. Glued together by seven slash commands and one subagent.
+So: Claude plans, Cursor writes, Claude reviews, repeat. Glued together by eleven slash commands and one subagent.
 
 ## A second opinion: `/cursor:review`
 
@@ -556,15 +556,14 @@ Plugin users can skip this section — there is nothing to build.
 
 Contributors, read [`CONTRIBUTING.md`](./CONTRIBUTING.md) for the dev setup, branch naming, the "how to add a new slash command" recipe, and the release flow. The hard rules (zero runtime deps, no build step, etc.) live in [`AGENTS.md`](./AGENTS.md) — the same file `cursor-runner` tells Cursor to read before touching any repo. Reporting a vulnerability? See [`SECURITY.md`](./SECURITY.md).
 
-CI runs `npm test` and `npm run lint` on every PR across Node 20 / 22 on Ubuntu + macOS, plus a runtime smoke check on Node 18.18 (the dev tooling needs Node 20+, the plugin does not). No direct pushes to `main` — branch protection enforces PR review.
+Tests, lint and the type check run locally: `npm test`, `npm run lint` and `npm run typecheck` from the repository root, before every pull request. The CI workflow (Node 20 / 22 on Ubuntu + macOS, a Windows job and a runtime smoke check on Node 18.18) is started by hand before a release; it does not run on pushes or pull requests.
 
 ## Roadmap
 
-Things that are **not** in 0.1.0 but on the list:
+Things that are not shipped yet but on the list:
 
 - **Additional browser MCPs** — right now `/cursor:browser` hard-codes `chrome-devtools` as the MCP name. Planned: a `--mcp <name>` flag plus autodiscovery so any DevTools-style MCP works. First follow-up target: Mozilla's [firefox-devtools-mcp](https://github.com/mozilla/firefox-devtools-mcp).
 - **Per-repo defaults** — a `.cursor-plugin-cc.json` at repo root to override default model, timeout and MCP preference without re-typing flags.
-- **npm publish** — once the API stabilises, ship a tarball so users can `/plugin install cursor@tomas-cursor` without a `cd plugins/cursor && npm install` step.
 
 Contributions and ideas welcome.
 
